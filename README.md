@@ -28,6 +28,10 @@ O passo a passo completo está em [INSTALL.md](INSTALL.md).
 
 A documentação completa está em **[docs.usedomus.app](https://docs.usedomus.app/)**. O código do site (Docusaurus) fica em [`website/`](website/) e é publicado no GitHub Pages a cada push na `main`. Para ver localmente: `cd website && npm install && npm start`.
 
+## Apoie o projeto
+
+O Domus é gratuito e feito no meu tempo livre. Se ele ajuda a sua casa, considere [patrocinar pelo GitHub Sponsors](https://github.com/sponsors/FernandoWahl): ajuda a pagar os serviços que mantêm o Domus no ar e a ter mais horas para novidades e correções. Obrigado! ❤️
+
 ## Contribuindo
 
 Veja [CONTRIBUTING.md](CONTRIBUTING.md). Toda contribuição exige aceitar o [CLA](CLA.md).
