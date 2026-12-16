@@ -50,6 +50,8 @@ export interface PayableRow {
   fine_pct: number;
   fine_cap_pct: number | null;
   interest_monthly_pct: number;
+  /** Encerrada à mão (vai pra Arquivados). */
+  closed_at?: string | null;
   payable_items: PayableItemRow[];
   payable_financing: FinancingRow | null;
   /** Contagem embutida do PostgREST (finance_attachments(count)). */
@@ -77,6 +79,8 @@ export interface PayableCard {
   reimbursement: ReimbursementSummary;
   /** Ids dos itens que já estão em algum pedido de reembolso. */
   requestedItemIds: Set<string>;
+  /** Encerrada ou quitada: aparece só em Arquivados. */
+  archived: boolean;
   raw: PayableRow;
 }
 

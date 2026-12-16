@@ -2,6 +2,7 @@
   <AdminLayout>
     <PageBreadcrumb pageTitle="A receber">
       <template #actions>
+        <ArchivedToggle v-if="!loading" :active="showCompleted" :count="completedItems.length" @toggle="showCompleted = !showCompleted" />
         <PageAddButton v-role="'finance'" label="Novo a receber" @click="openCreate" />
       </template>
     </PageBreadcrumb>
@@ -19,7 +20,7 @@
           description="Use Novo a receber numa compra que alguém vai devolver (ex.: uma parcela que outra pessoa paga todo mês)."
         />
 
-        <template v-else>
+        <template v-else-if="!showCompleted">
           <div class="grid grid-cols-1 gap-3 sm:grid-cols-3">
             <div class="rounded-2xl border border-gray-200 bg-white p-4 dark:border-gray-800 dark:bg-gray-900">
               <p class="text-sm text-gray-500 dark:text-gray-400">Falta receber</p>
@@ -73,7 +74,14 @@
               </div>
             </div>
 
-            <div v-if="item.visibleSchedule.length" class="divide-y divide-gray-100 text-sm dark:divide-gray-800">
+            <template v-if="item.visibleSchedule.length">
+            <DisclosureButton
+              :open="detailsOpen.has(item.id)"
+              :label="`Parcelas (${item.schedule.length})`"
+              :controls="`receivable-schedule-${item.id}`"
+              @toggle="toggleDetails(item.id)"
+            />
+            <div v-if="detailsOpen.has(item.id)" :id="`receivable-schedule-${item.id}`" class="-mt-2 divide-y divide-gray-100 text-sm dark:divide-gray-800">
               <div
                 v-for="row in item.visibleSchedule"
                 :key="row.number"
@@ -85,16 +93,24 @@
                 <span class="text-right text-xs" :class="row.status === 'overdue' ? 'text-red-600 dark:text-red-400' : row.status === 'paid' ? 'text-emerald-600 dark:text-emerald-400' : 'text-gray-500 dark:text-gray-400'">{{ STATUS_LABELS[row.status] }}</span>
               </div>
             </div>
+            </template>
 
             <div v-if="item.origin" class="space-y-1 rounded-lg bg-amber-50 px-3 py-2 text-xs text-amber-900 dark:bg-amber-500/10 dark:text-amber-100">
               <p class="flex flex-wrap items-center gap-x-2">
                 <span class="font-medium">Origem: {{ item.origin.creditor }}<template v-if="item.origin.description"> · {{ item.origin.description }}</template></span>
                 <router-link to="/transactions/payables" class="ml-auto font-medium underline-offset-2 hover:underline">Ver no A pagar</router-link>
               </p>
-              <p v-if="item.origin.items.length">
-                {{ item.origin.items.length === 1 ? 'Item' : `${item.origin.items.length} itens` }}:
-                {{ item.origin.items.map((i) => [i.due_date ? formatDateBR(i.due_date) : null, i.description, formatBRL(i.amount)].filter(Boolean).join(' · ')).join('; ') }}
-              </p>
+              <template v-if="item.origin.items.length">
+                <button
+                  type="button"
+                  class="inline-flex min-h-8 items-center gap-1 font-medium underline-offset-2 hover:underline"
+                  :aria-expanded="detailsOpen.has(`origin-${item.id}`)"
+                  @click="toggleDetails(`origin-${item.id}`)"
+                >{{ item.origin.items.length === 1 ? '1 item coberto' : `${item.origin.items.length} itens cobertos` }} · {{ formatBRL(item.origin.items.reduce((s, i) => s + i.amount, 0)) }}</button>
+                <ul v-if="detailsOpen.has(`origin-${item.id}`)" class="list-disc space-y-0.5 pl-4">
+                  <li v-for="i in item.origin.items" :key="i.id">{{ [i.due_date ? formatDateBR(i.due_date) : null, i.description, formatBRL(i.amount)].filter(Boolean).join(' · ') }}</li>
+                </ul>
+              </template>
             </div>
 
             <FinanceAttachments
@@ -143,19 +159,18 @@
             </div>
           </article>
 
-          <!-- Histórico: encerrados (recebidos, glosados, negados, cancelados) -->
-          <div v-if="completedItems.length" class="pt-2">
-            <button
-              type="button"
-              :aria-expanded="showCompleted"
-              class="inline-flex h-10 items-center gap-2 rounded-lg border border-gray-300 px-3.5 text-sm font-medium text-gray-700 hover:bg-gray-50 dark:border-gray-700 dark:text-gray-300 dark:hover:bg-gray-800"
-              @click="showCompleted = !showCompleted"
-            >
-              <span>{{ showCompleted ? 'Ocultar encerrados' : 'Mostrar encerrados' }} ({{ completedItems.length }})</span>
-            </button>
+        </template>
 
-            <div v-if="showCompleted" class="mt-4 space-y-4">
-              <h3 class="text-xs font-semibold uppercase tracking-wider text-gray-500 dark:text-gray-400">Histórico — Encerrados</h3>
+        <!-- Arquivados: encerrados (recebidos, glosados, negados, cancelados), pelo botão do canto -->
+        <template v-else>
+          <EmptyState
+            v-if="!completedItems.length"
+            title="Nada arquivado"
+            description="A receber encerrados ou recebidos por inteiro aparecem aqui."
+          />
+          <div v-else>
+            <div class="space-y-4">
+              <h2 class="text-xs font-semibold uppercase tracking-wider text-gray-500 dark:text-gray-400">Arquivados — encerrados e recebidos</h2>
               <p v-if="totals.writtenOff > 0.005" class="text-xs text-gray-500 dark:text-gray-400">Não pago pelos encerrados com valor menor: {{ formatBRL(totals.writtenOff) }}.</p>
               <article
                 v-for="item in completedItems"
@@ -197,10 +212,17 @@
                     <span class="font-medium">Origem: {{ item.origin.creditor }}<template v-if="item.origin.description"> · {{ item.origin.description }}</template></span>
                     <router-link to="/transactions/payables" class="ml-auto font-medium underline-offset-2 hover:underline">Ver no A pagar</router-link>
                   </p>
-                  <p v-if="item.origin.items.length">
-                    {{ item.origin.items.length === 1 ? 'Item' : `${item.origin.items.length} itens` }}:
-                    {{ item.origin.items.map((i) => [i.due_date ? formatDateBR(i.due_date) : null, i.description, formatBRL(i.amount)].filter(Boolean).join(' · ')).join('; ') }}
-                  </p>
+                  <template v-if="item.origin.items.length">
+                    <button
+                      type="button"
+                      class="inline-flex min-h-8 items-center gap-1 font-medium underline-offset-2 hover:underline"
+                      :aria-expanded="detailsOpen.has(`origin-${item.id}`)"
+                      @click="toggleDetails(`origin-${item.id}`)"
+                    >{{ item.origin.items.length === 1 ? '1 item coberto' : `${item.origin.items.length} itens cobertos` }} · {{ formatBRL(item.origin.items.reduce((s, i) => s + i.amount, 0)) }}</button>
+                    <ul v-if="detailsOpen.has(`origin-${item.id}`)" class="list-disc space-y-0.5 pl-4">
+                      <li v-for="i in item.origin.items" :key="i.id">{{ [i.due_date ? formatDateBR(i.due_date) : null, i.description, formatBRL(i.amount)].filter(Boolean).join(' · ') }}</li>
+                    </ul>
+                  </template>
                 </div>
 
                 <FinanceAttachments
@@ -396,6 +418,8 @@ import AdminLayout from '@/components/layout/AdminLayout.vue';
 import PageBreadcrumb from '@/components/common/PageBreadcrumb.vue';
 import PageCard from '@/components/ui/PageCard.vue';
 import PageAddButton from '@/components/common/PageAddButton.vue';
+import ArchivedToggle from '@/components/common/ArchivedToggle.vue';
+import DisclosureButton from '@/components/ui/DisclosureButton.vue';
 import LoadingSpinner from '@/components/ui/LoadingSpinner.vue';
 import EmptyState from '@/components/ui/EmptyState.vue';
 import BaseModal from '@/components/ui/BaseModal.vue';
@@ -462,7 +486,16 @@ const { success, error: showError } = useToast();
 
 const loading = ref(true);
 const saving = ref(false);
+// Arquivados (encerrados/recebidos) na mesma tela, pelo botão do canto.
 const showCompleted = ref(false);
+// Parcelas e itens cobertos começam recolhidos.
+const detailsOpen = ref(new Set<string>());
+const toggleDetails = (key: string) => {
+  const next = new Set(detailsOpen.value);
+  if (next.has(key)) next.delete(key);
+  else next.add(key);
+  detailsOpen.value = next;
+};
 const receivables = ref<ReceivableRow[]>([]);
 const occurrences = ref<OccurrenceRow[]>([]);
 const accounts = ref<{ id: string; name: string }[]>([]);

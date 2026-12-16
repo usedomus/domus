@@ -50,6 +50,13 @@ export const itemStatus = (amount: number, paid: number, dueDate: string | null,
 // Sem vencimento vai pro fim.
 const byDue = (a: string | null, b: string | null) => (a ?? '9999-12-31').localeCompare(b ?? '9999-12-31');
 
+/**
+ * Dívida arquivada: encerrada à mão ou quitada (tem itens e não falta nada).
+ * Vai pra área de arquivados do A pagar; o resto fica na lista principal.
+ */
+export const isPayableArchived = (closedAt: string | null | undefined, summary: Pick<PayableSummary, 'items' | 'remaining'>): boolean =>
+  !!closedAt || (summary.items.length > 0 && summary.remaining <= 0.005);
+
 export const summarizePayable = (items: PayableItemInput[], today: string): PayableSummary => {
   const views = [...items]
     .sort((a, b) => byDue(a.due_date, b.due_date) || a.position - b.position)

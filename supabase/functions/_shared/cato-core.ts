@@ -16,6 +16,7 @@ import { ACCOUNT_TOOL_DEFINITIONS, ACCOUNTS_PROMPT, buildAccountExecutors } from
 import { BUDGET_TOOL_DEFINITIONS, BUDGETS_PROMPT, buildBudgetCommitHandlers, buildBudgetExecutors } from './cato-budgets.ts'
 import { FIXED_EXPENSE_TOOL_DEFINITIONS, FIXED_EXPENSES_PROMPT, buildFixedExpenseCommitHandlers, buildFixedExpenseExecutors } from './cato-fixed-expenses.ts'
 import { buildReimbursementCommitHandlers, buildReimbursementExecutors, REIMBURSEMENT_TOOL_DEFINITIONS, REIMBURSEMENTS_PROMPT } from './cato-reimbursements.ts'
+import { buildDebtCommitHandlers, buildDebtExecutors, DEBT_TOOL_DEFINITIONS, DEBTS_PROMPT } from './cato-debts.ts'
 
 // Core do Cato (prompt/tools/executors/commit handlers/loop de tool-calling)
 // extraído de supabase/functions/chat/index.ts — reusado tanto pelo endpoint
@@ -332,6 +333,7 @@ ${MEMORY_PROMPT}
 ${SHOPPING_PROMPT}
 ${RECIPES_PROMPT}
 ${REIMBURSEMENTS_PROMPT}
+${DEBTS_PROMPT}
 ${ACCOUNTS_PROMPT}
 ${BUDGETS_PROMPT}
 ${FIXED_EXPENSES_PROMPT}
@@ -1025,6 +1027,7 @@ export function buildToolDefinitions() {
     ...SHOPPING_TOOL_DEFINITIONS,
     ...RECIPE_TOOL_DEFINITIONS,
     ...REIMBURSEMENT_TOOL_DEFINITIONS,
+    ...DEBT_TOOL_DEFINITIONS,
     ...ACCOUNT_TOOL_DEFINITIONS,
     ...BUDGET_TOOL_DEFINITIONS,
     ...FIXED_EXPENSE_TOOL_DEFINITIONS,
@@ -2397,6 +2400,7 @@ export function buildToolExecutors(
     ...buildShoppingExecutors(supabase, workspaceId, { userId: memory.userId, source: memory.channel ?? memory.source ?? 'cato' }),
     ...buildRecipeExecutors(supabase, workspaceId, ai),
     ...buildReimbursementExecutors(supabase, workspaceId, memory.source === 'mcp' ? 'mcp' : 'cato'),
+    ...buildDebtExecutors(supabase, workspaceId, memory.source === 'mcp' ? 'mcp' : 'cato'),
     ...buildAccountExecutors(supabase, workspaceId),
     ...buildBudgetExecutors(supabase, workspaceId),
     ...buildFixedExpenseExecutors(supabase, workspaceId),
@@ -2848,6 +2852,7 @@ export function buildCommitHandlers(supabase: any, workspaceId: string, userId: 
     ...buildShoppingCommitHandlers(supabase, workspaceId, userId, origin),
     ...buildRecipeCommitHandlers(supabase, workspaceId, userId, origin),
     ...buildReimbursementCommitHandlers(supabase, workspaceId, userId),
+    ...buildDebtCommitHandlers(supabase, workspaceId, userId),
     ...buildBudgetCommitHandlers(supabase, workspaceId),
     ...buildFixedExpenseCommitHandlers(supabase, workspaceId, origin === 'mcp' ? 'mcp' : 'cato'),
   };

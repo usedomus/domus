@@ -106,7 +106,7 @@ export const REIMBURSEMENT_TOOL_DEFINITIONS = [
         type: 'object',
         properties: {
           ...targetProps,
-          item_ids: { type: 'array', items: { type: 'string' }, description: 'Ids dos itens (get_payables não traz id; use só se souber). Omitir = itens pagos sem pedido.' },
+          item_ids: { type: 'array', items: { type: 'string' }, description: 'Ids dos itens (item_id de get_payables). Omitir = itens pagos sem pedido.' },
           include_unpaid: { type: 'boolean', description: 'Sem item_ids: incluir também itens ainda não pagos. Padrão false.' },
           payer: { type: 'string', description: 'Quem reembolsa (ex.: "Unimed").' },
           total: { type: 'number', description: 'Valor pedido. Padrão: soma dos itens.' },

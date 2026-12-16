@@ -1,7 +1,7 @@
 // Rodar: deno test tests/unit/payables.test.ts
 import { assertEquals } from 'https://deno.land/std@0.168.0/testing/asserts.ts'
 import {
-  CHARGE_TEMPLATES, NO_CHARGES, PAYABLE_KINDS, computeCharges, financingSchedule, hasCharges, indexRateLookup, itemStatus, kindInfo, matchTemplate, splitInstallments, suggestedItem, summarizePayable,
+  CHARGE_TEMPLATES, NO_CHARGES, isPayableArchived, PAYABLE_KINDS, computeCharges, financingSchedule, hasCharges, indexRateLookup, itemStatus, kindInfo, matchTemplate, splitInstallments, suggestedItem, summarizePayable,
 } from '../../src/utils/payables.ts'
 
 const rule = (value: string) => CHARGE_TEMPLATES.find((t) => t.value === value)!.rule
@@ -154,4 +154,15 @@ Deno.test('índice: fim de semana usa o dia publicado anterior; IPCA por mês; s
   assertEquals(ipca('2026-10-10'), -0.32)
   assertEquals(Math.round(ipca('2027-03-10') * 1000) / 1000, -0.125)
   assertEquals(indexRateLookup('none', [{ ref_date: '2026-08-10', value: 1 }], 10)('2026-10-10'), 0)
+})
+
+Deno.test('arquivado: encerrada à mão ou quitada; sem itens ou com saldo fica na lista', () => {
+  const today = '2026-12-16'
+  const paid = summarizePayable([{ id: 'a', description: null, amount: 100, due_date: '2026-12-01', position: 0, paid: 100 }], today)
+  const open = summarizePayable([{ id: 'a', description: null, amount: 100, due_date: '2026-12-01', position: 0, paid: 60 }], today)
+  const empty = summarizePayable([], today)
+  assertEquals(isPayableArchived(null, paid), true)
+  assertEquals(isPayableArchived(null, open), false)
+  assertEquals(isPayableArchived('2026-12-10T00:00:00Z', open), true)
+  assertEquals(isPayableArchived(null, empty), false)
 })

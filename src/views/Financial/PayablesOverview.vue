@@ -2,6 +2,7 @@
   <AdminLayout>
     <PageBreadcrumb pageTitle="A pagar">
       <template #actions>
+        <ArchivedToggle v-if="!loading" :active="showArchived" :count="archivedCards.length" @toggle="toggleArchived" />
         <PageAddButton v-role="'finance'" label="Novo a pagar" @click="openForm(null)" />
       </template>
     </PageBreadcrumb>
@@ -14,13 +15,20 @@
         <LoadingSpinner v-if="loading" />
 
         <EmptyState
-          v-else-if="!cards.length"
+          v-else-if="showArchived && !archivedCards.length"
+          title="Nada arquivado"
+          description="Dívidas encerradas ou quitadas aparecem aqui."
+        />
+
+        <EmptyState
+          v-else-if="!showArchived && !cards.length"
           title="Nada a pagar"
-          description="Use Novo a pagar para registrar uma dívida: impostos em cotas, financiamento, empréstimo, acordo ou o que você deve a alguém."
+          :description="archivedCards.length ? 'Tudo quitado ou encerrado. As dívidas antigas estão em Arquivados.' : 'Use Novo a pagar para registrar uma dívida: impostos em cotas, financiamento, empréstimo, acordo ou o que você deve a alguém.'"
         />
 
         <template v-else>
-          <div class="grid grid-cols-1 gap-3 sm:grid-cols-3">
+          <h2 v-if="showArchived" class="text-xs font-semibold uppercase tracking-wider text-gray-500 dark:text-gray-400">Arquivados — encerrados e quitados</h2>
+          <div v-if="!showArchived" class="grid grid-cols-1 gap-3 sm:grid-cols-3">
             <div class="rounded-2xl border border-gray-200 bg-white p-4 dark:border-gray-800 dark:bg-gray-900">
               <p class="text-sm text-gray-500 dark:text-gray-400">Falta pagar</p>
               <p class="mt-1 text-2xl font-semibold tabular-nums text-gray-900 dark:text-white">{{ formatBRL(totals.remaining) }}</p>
@@ -38,6 +46,7 @@
           </div>
 
           <ChartCard
+            v-if="!showArchived"
             title="Evolução das dívidas por tipo"
             :subtitle="`hoje ${formatBRL(totals.remaining)}`"
             :empty="!chartPayables.length"
@@ -50,7 +59,7 @@
           <!-- Filtro por tipo -->
           <div v-if="kindFilters.length > 1" class="flex flex-wrap gap-2" role="group" aria-label="Filtrar por tipo">
             <button
-              v-for="f in [{ value: 'all', label: 'Todas', count: cards.length }, ...kindFilters]"
+              v-for="f in [{ value: 'all', label: 'Todas', count: listCards.length }, ...kindFilters]"
               :key="f.value"
               type="button"
               :aria-pressed="kindFilter === f.value"
@@ -65,17 +74,23 @@
           <article
             v-for="card in filteredCards"
             :key="card.id"
-            class="space-y-4 rounded-2xl border border-gray-200 bg-white p-5 dark:border-gray-800 dark:bg-gray-900"
+            class="space-y-4 rounded-2xl border border-gray-200 p-5 dark:border-gray-800"
+            :class="card.archived ? 'bg-white/70 dark:bg-gray-900/70' : 'bg-white dark:bg-gray-900'"
           >
             <div class="flex items-start gap-3">
-              <span class="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-amber-500/20 text-amber-700 dark:text-amber-300" aria-hidden="true">
+              <span
+                class="flex h-11 w-11 shrink-0 items-center justify-center rounded-full"
+                :class="card.archived ? 'bg-gray-200 text-gray-600 dark:bg-gray-800 dark:text-gray-300' : 'bg-amber-500/20 text-amber-700 dark:text-amber-300'"
+                aria-hidden="true"
+              >
                 <VIcon :name="kindInfo(card.kind).icon" class="h-5 w-5" />
               </span>
               <div class="min-w-0 flex-1">
                 <p class="text-base font-semibold text-gray-900 dark:text-white">
                   {{ card.creditor }}
                   <span class="ml-1 rounded-full bg-gray-100 px-2 py-0.5 align-middle text-xs font-normal text-gray-600 dark:bg-gray-800 dark:text-gray-300">{{ kindInfo(card.kind).label }}</span>
-                  <span v-if="card.raw.in_cashflow" class="ml-1 rounded-full bg-sky-100 px-2 py-0.5 align-middle text-xs font-normal text-sky-700 dark:bg-sky-500/15 dark:text-sky-300" title="Itens em aberto entram na projeção de saldo">no fluxo</span>
+                  <span v-if="card.archived" class="ml-1 rounded-full bg-emerald-500/10 px-2 py-0.5 align-middle text-xs font-semibold text-emerald-600 dark:text-emerald-400">{{ card.raw.closed_at ? `encerrado em ${formatDateBR(card.raw.closed_at.slice(0, 10))}` : 'quitado' }}</span>
+                  <span v-if="card.raw.in_cashflow && !card.archived" class="ml-1 rounded-full bg-sky-100 px-2 py-0.5 align-middle text-xs font-normal text-sky-700 dark:bg-sky-500/15 dark:text-sky-300" title="Itens em aberto entram na projeção de saldo">no fluxo</span>
                 </p>
                 <p class="truncate text-sm text-gray-500 dark:text-gray-400">{{ card.subtitle }}</p>
                 <p v-if="hasCharges(card.rule)" class="truncate text-xs text-gray-500 dark:text-gray-400">Atraso: {{ ruleLabel(card.rule) }}</p>
@@ -135,7 +150,13 @@
               <router-link to="/transactions/receivables" class="ml-auto font-medium underline-offset-2 hover:underline">Ver no A receber</router-link>
             </p>
 
-            <div class="divide-y divide-gray-100 text-sm dark:divide-gray-800">
+            <DisclosureButton
+              :open="itemsOpen.has(card.id)"
+              :label="`${card.financing ? 'Parcelas' : 'Itens'} (${card.summary.items.length})`"
+              :controls="`payable-items-${card.id}`"
+              @toggle="toggleItems(card.id)"
+            />
+            <div v-if="itemsOpen.has(card.id)" :id="`payable-items-${card.id}`" class="-mt-2 divide-y divide-gray-100 text-sm dark:divide-gray-800">
               <div v-for="row in card.visibleItems" :key="row.id" class="grid grid-cols-[1fr_auto_6.5rem] items-center gap-3 py-2">
                 <span class="min-w-0 truncate text-gray-600 dark:text-gray-300">
                   {{ row.due_date ? formatDateBR(row.due_date) : 'Sem vencimento' }}<template v-if="row.description"> · {{ row.description }}</template>
@@ -166,11 +187,11 @@
             />
 
             <div class="flex flex-wrap gap-2">
-              <Button v-role="'finance'" size="sm" variant="primary" icon="pay" :disabled="card.summary.remaining <= 0.005" :on-click="() => (paying = card)">Registrar pagamento</Button>
-              <Button v-if="card.financing" v-role="'finance'" size="sm" variant="outline" icon="next" :on-click="() => (amortizing = card)">Amortização extra</Button>
+              <Button v-if="!card.archived" v-role="'finance'" size="sm" variant="primary" icon="pay" :disabled="card.summary.remaining <= 0.005" :on-click="() => (paying = card)">Registrar pagamento</Button>
+              <Button v-if="card.financing && !card.archived" v-role="'finance'" size="sm" variant="outline" icon="next" :on-click="() => (amortizing = card)">Amortização extra</Button>
               <Button size="sm" variant="outline" icon="view" :on-click="() => (summaryCard = card)">Resumo do ano</Button>
               <Button
-                v-if="!card.financing"
+                v-if="!card.financing && !card.raw.closed_at"
                 v-role="'finance'"
                 size="sm"
                 variant="outline"
@@ -185,13 +206,22 @@
                 :aria-expanded="attachmentsOpen.has(card.id)"
                 :on-click="() => toggleAttachments(card.id)"
               >Anexos<template v-if="attachmentCount(card)"> ({{ attachmentCount(card) }})</template></Button>
-              <Button v-role="'finance'" size="sm" variant="outline" icon="edit" :on-click="() => openForm(card)">Editar</Button>
+              <Button v-if="!card.raw.closed_at" v-role="'finance'" size="sm" variant="outline" icon="edit" :on-click="() => openForm(card)">Editar</Button>
               <button
+                v-if="!card.raw.closed_at"
                 v-role="'finance'"
                 type="button"
                 class="inline-flex h-11 items-center rounded-lg px-3 text-sm text-gray-600 hover:bg-gray-50 dark:text-gray-300 dark:hover:bg-gray-800"
                 @click="toClose = card"
               >Encerrar</button>
+              <button
+                v-else
+                v-role="'finance'"
+                type="button"
+                class="inline-flex h-11 items-center rounded-lg px-3 text-sm text-gray-600 hover:bg-gray-50 dark:text-gray-300 dark:hover:bg-gray-800"
+                :disabled="saving"
+                @click="reopenPayable(card)"
+              >Reabrir</button>
               <button
                 v-role="'finance'"
                 type="button"
@@ -242,7 +272,7 @@
     <ConfirmModal
       :show="!!toClose"
       title="Encerrar a pagar"
-      :message="toClose ? `Encerrar ${toClose.creditor}? Ele sai da lista, do fluxo de caixa e para de avisar; os pagamentos já lançados continuam na conta.` : ''"
+      :message="toClose ? `Encerrar ${toClose.creditor}? Ele vai para Arquivados, sai do fluxo de caixa e para de avisar; os pagamentos já lançados continuam na conta.` : ''"
       :loading="saving"
       @confirm="closePayable"
       @cancel="toClose = null"
@@ -270,6 +300,8 @@ import AdminLayout from '@/components/layout/AdminLayout.vue';
 import PageBreadcrumb from '@/components/common/PageBreadcrumb.vue';
 import PageCard from '@/components/ui/PageCard.vue';
 import PageAddButton from '@/components/common/PageAddButton.vue';
+import ArchivedToggle from '@/components/common/ArchivedToggle.vue';
+import DisclosureButton from '@/components/ui/DisclosureButton.vue';
 import LoadingSpinner from '@/components/ui/LoadingSpinner.vue';
 import EmptyState from '@/components/ui/EmptyState.vue';
 import ConfirmModal from '@/components/ui/ConfirmModal.vue';
@@ -293,7 +325,7 @@ import { useToast } from '@/composables/useToast';
 import { formatBRL } from '@/utils/currency';
 import { formatDateBR } from '@/utils/recurrence';
 import {
-  PAYABLE_KINDS, computeCharges, hasCharges, kindInfo, summarizePayable,
+  PAYABLE_KINDS, computeCharges, hasCharges, isPayableArchived, kindInfo, summarizePayable,
   type ChargeRule, type PayableItemStatus,
 } from '@/utils/payables';
 
@@ -320,7 +352,15 @@ const accounts = ref<AccountOption[]>([]);
 const categories = ref<CategoryRow[]>([]);
 const knownPayers = ref<string[]>([]);
 const expanded = ref(new Set<string>());
+// Itens de cada dívida começam recolhidos; o botão abre a lista.
+const itemsOpen = ref(new Set<string>());
 const kindFilter = ref<string>('all');
+// Arquivados: encerrados à mão ou quitados, na mesma tela pelo botão do canto.
+const showArchived = ref(false);
+const toggleArchived = () => {
+  showArchived.value = !showArchived.value;
+  kindFilter.value = 'all';
+};
 
 const todayIso = () => new Date().toLocaleDateString('sv-SE');
 const monthYear = (iso: string) => `${MONTHS[Number(iso.slice(5, 7)) - 1]}/${iso.slice(0, 4)}`;
@@ -331,21 +371,20 @@ const load = async () => {
   try {
     const { data, error } = await supabase
       .from('payables')
-      .select(`id, creditor, description, category_id, kind, reference, notes, in_cashflow, payment_account_id,
+      .select(`id, creditor, description, category_id, kind, reference, notes, in_cashflow, payment_account_id, closed_at,
         fine_mode, fine_pct, fine_cap_pct, interest_monthly_pct,
         payable_items(id, description, amount, due_date, position, installment_number, amortization, interest, insurance, admin_fee, payable_payments(amount), receivable_payable_items(receivable_id)),
         payable_financing(bank, contract_number, system, annual_rate, indexer, reference_balance, reference_date, remaining_months, due_day, insurance_monthly, admin_fee_monthly),
         finance_attachments(count),
         receivables(id, person, total_amount, closed_at, written_off_amount, receivable_payments(amount))`)
       .eq('workspace_id', currentWorkspace.value.id)
-      .is('closed_at', null)
       .order('created_at', { ascending: true });
     if (error) throw error;
     payables.value = (data ?? []) as unknown as PayableRow[];
     attachmentCounts.value = {};
 
-    // Saldo devedor de cada financiamento (conta amortizações extras e FGTS).
-    const financed = payables.value.filter((p) => p.kind === 'financing');
+    // Saldo devedor de cada financiamento em aberto (conta amortizações extras e FGTS).
+    const financed = payables.value.filter((p) => p.kind === 'financing' && !p.closed_at);
     const results = await Promise.all(financed.map((p) => supabase.rpc('payable_financing_balance', { p_payable_id: p.id })));
     const next: Record<string, number> = {};
     results.forEach((r, idx) => {
@@ -435,7 +474,7 @@ const statusLabel = (card: PayableCard, status: PayableItemStatus) => {
   return 'a vencer';
 };
 
-const cards = computed<PayableCard[]>(() => {
+const allCards = computed<PayableCard[]>(() => {
   const today = todayIso();
   return payables.value.map((p) => {
     const summary = summarizePayable(
@@ -484,15 +523,26 @@ const cards = computed<PayableCard[]>(() => {
         : null,
       reimbursement: summarizeReimbursements(p.receivables),
       requestedItemIds,
+      archived: isPayableArchived(p.closed_at, summary),
       raw: p,
     };
   });
 });
 
+// Em aberto (resumo, gráfico e lista principal) × arquivados (mais recentes primeiro).
+const cards = computed(() => allCards.value.filter((c) => !c.archived));
+const archivedCards = computed(() => allCards.value
+  .filter((c) => c.archived)
+  .sort((a, b) => lastActivity(b).localeCompare(lastActivity(a))));
+const lastActivity = (c: PayableCard) => c.raw.closed_at?.slice(0, 10)
+  ?? c.summary.items.map((i) => i.due_date ?? '').sort().pop()
+  ?? '';
+const listCards = computed(() => (showArchived.value ? archivedCards.value : cards.value));
+
 const kindFilters = computed(() => PAYABLE_KINDS
-  .map((k) => ({ value: k.value as string, label: k.label, count: cards.value.filter((c) => c.kind === k.value).length }))
+  .map((k) => ({ value: k.value as string, label: k.label, count: listCards.value.filter((c) => c.kind === k.value).length }))
   .filter((k) => k.count > 0));
-const filteredCards = computed(() => (kindFilter.value === 'all' ? cards.value : cards.value.filter((c) => c.kind === kindFilter.value)));
+const filteredCards = computed(() => (kindFilter.value === 'all' ? listCards.value : listCards.value.filter((c) => c.kind === kindFilter.value)));
 
 // ─── Anexos ─────────────────────────────────────────────────────────────────
 const attachmentsOpen = ref(new Set<string>());
@@ -513,6 +563,13 @@ const attachmentItemOptions = (card: PayableCard) => card.summary.items.map((i) 
   id: i.id,
   label: [i.due_date ? formatDateBR(i.due_date) : 'Sem vencimento', i.description, formatBRL(i.amount)].filter(Boolean).join(' · '),
 }));
+
+const toggleItems = (id: string) => {
+  const next = new Set(itemsOpen.value);
+  if (next.has(id)) next.delete(id);
+  else next.add(id);
+  itemsOpen.value = next;
+};
 
 const toggleExpanded = (id: string) => {
   const next = new Set(expanded.value);
@@ -571,6 +628,21 @@ const closePayable = async () => {
   } catch (err) {
     console.error('Erro ao encerrar a pagar:', err);
     showError('Não foi possível encerrar.');
+  } finally {
+    saving.value = false;
+  }
+};
+
+const reopenPayable = async (card: PayableCard) => {
+  saving.value = true;
+  try {
+    const { error } = await supabase.from('payables').update({ closed_at: null }).eq('id', card.id);
+    if (error) throw error;
+    success(card.summary.remaining > 0.005 ? 'A pagar reaberto.' : 'A pagar reaberto; como está quitado, continua em Arquivados.');
+    await load();
+  } catch (err) {
+    console.error('Erro ao reabrir a pagar:', err);
+    showError('Não foi possível reabrir.');
   } finally {
     saving.value = false;
   }

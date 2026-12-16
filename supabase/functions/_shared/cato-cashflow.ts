@@ -288,6 +288,8 @@ export interface PayableItemRow {
 }
 
 export interface PayableItemView {
+  payable_id: string
+  item_id: string
   creditor: string
   kind: string
   description: string | null
@@ -310,6 +312,7 @@ export interface ReimbursementView {
 }
 
 export interface PayableDebtView {
+  payable_id: string
   creditor: string
   kind: string
   in_cashflow: boolean
@@ -386,6 +389,7 @@ export function summarizePayables(
     const account = p.payment_account?.name ?? null
 
     const debt = debts.get(p.id) ?? {
+      payable_id: p.id,
       creditor: p.creditor, kind, in_cashflow: !!p.in_cashflow, payment_account: account,
       open_items: 0, remaining_total: 0, overdue_total: 0, next_due: null,
       ...(reimbursementOf(p.receivables) ? { reimbursement: reimbursementOf(p.receivables) } : {}),
@@ -402,6 +406,8 @@ export function summarizePayables(
     const total = countByPayable.get(p.id) ?? 1
     const number = r.installment_number ?? null
     items.push({
+      payable_id: p.id,
+      item_id: r.id,
       creditor: p.creditor,
       kind,
       description: r.description ?? null,
