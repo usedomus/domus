@@ -8,7 +8,7 @@ Em produção, o Domus usa três Workers da Cloudflare, todos na zona `usedomus.
 
 | Worker | Código | Endereço | Para quê | Deploy |
 |---|---|---|---|---|
-| `domus` | raiz (`wrangler.jsonc`) | `my.usedomus.app` | Serve o app web (o `dist/` do Vite) | Automático, por push na `main` |
+| `domus` | raiz (`wrangler.jsonc`) | `my.usedomus.app` | Serve o app web (o `dist/` do Vite) | Por tag `vX.Y.Z` (GitHub Actions) |
 | `domus-proxy` | repositório privado (opcional) | `api.usedomus.app` | Repassa as chamadas do app para o Supabase | Automático, por push na `main` |
 | `domus-streaming-email` | [`usedomus/domus-email`](https://github.com/usedomus/domus-email) | e-mails `<código>@usedomus.app` | Lê os e-mails de código de streaming e manda para o Supabase | Automático, por push na `main` |
 
@@ -26,7 +26,16 @@ flowchart LR
 
 `wrangler.jsonc` na raiz publica o `dist/` como assets estáticos, com `not_found_handling: single-page-application`: qualquer rota desconhecida devolve o `index.html`, e o Vue Router resolve (sem isso, abrir `/chat` direto daria 404).
 
-O deploy é feito pela integração Git da Cloudflare (Workers › domus › Settings › Build): a cada push na `main`, a Cloudflare roda o build e publica. As variáveis `VITE_*` ficam nas variáveis de build do Worker:
+O deploy em produção sai por **tag**: o workflow `.github/workflows/release.yml` roda quando uma tag `vX.Y.Z` é enviada, confere se ela bate com a versão do `package.json`, faz o build e publica com `wrangler deploy --config wrangler.jsonc --name domus`.
+
+```bash
+npm version X.Y.Z --no-git-tag-version   # commit e push na main não publicam
+git tag vX.Y.Z && git push origin vX.Y.Z  # publica
+```
+
+A integração Git da Cloudflare (Workers › domus › Settings › Build) continua ligada, mas com o deploy command `npx wrangler versions upload`: cada push na `main` gera uma versão sem colocá-la no ar.
+
+O workflow usa os secrets `CLOUDFLARE_API_TOKEN` (modelo "Edit Cloudflare Workers") e `CLOUDFLARE_ACCOUNT_ID` e as variables `VITE_*` do repositório no GitHub:
 
 | Variável | Valor em produção |
 |---|---|

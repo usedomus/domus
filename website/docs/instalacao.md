@@ -289,11 +289,12 @@ Produção usa **Supabase** (banco, Auth, Storage e Edge Functions) e **Cloudfla
 
 O `wrangler.jsonc` da raiz publica o `dist/` como SPA (rotas desconhecidas voltam para o `index.html`).
 
-1. Na Cloudflare, crie o Worker `domus` com a **integração Git** apontando para este repositório e a branch `main`. Comando de build: `npm run build`.
-2. Nas variáveis de build do Worker, defina `VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY`, `VITE_VAPID_PUBLIC_KEY` e, se usar o proxy, `VITE_SUPABASE_STORAGE_KEY`.
-3. Associe o domínio do app (ex.: `my.usedomus.app`) em Workers › domus › Domains & Routes.
+1. Na Cloudflare, crie um API Token com o modelo **Edit Cloudflare Workers**.
+2. No GitHub (Settings › Secrets and variables › Actions), crie os secrets `CLOUDFLARE_API_TOKEN` e `CLOUDFLARE_ACCOUNT_ID` e as variables `VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY`, `VITE_VAPID_PUBLIC_KEY` e, se usar o proxy, `VITE_SUPABASE_STORAGE_KEY`.
+3. Envie uma tag com a versão do `package.json` (`git tag vX.Y.Z && git push origin vX.Y.Z`): o workflow `release` cria e publica o Worker `domus`.
+4. Associe o domínio do app (ex.: `my.usedomus.app`) em Workers › domus › Domains & Routes.
 
-Daí em diante, todo push na `main` publica o app.
+Daí em diante, cada tag `vX.Y.Z` publica o app; push na `main` não publica.
 
 ### 10.3 Proxy do Supabase (Worker `domus-proxy`, opcional)
 

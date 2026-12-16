@@ -1,0 +1,55 @@
+name: release
+
+# Publica o app (Worker `domus`, my.usedomus.app) quando uma tag vX.Y.Z é enviada.
+# Push na main NÃO publica: o Workers Builds da Cloudflare só faz `wrangler versions upload`.
+# Fluxo: npm version X.Y.Z --no-git-tag-version → commit/push → git tag vX.Y.Z → git push origin vX.Y.Z
+# Requer: secrets CLOUDFLARE_API_TOKEN e CLOUDFLARE_ACCOUNT_ID; variables VITE_* (públicas, vão no bundle).
+on:
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    environment:
+      name: production
+      url: https://my.usedomus.app
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Confere tag × package.json
+        run: |
+          PKG="v$(node -p "require('./package.json').version")"
+          if [ "$PKG" != "$GITHUB_REF_NAME" ]; then
+            echo "::error::Tag $GITHUB_REF_NAME não bate com package.json ($PKG)"
+            exit 1
+          fi
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - run: npm ci
+
+      - name: Build
+        run: npm run build
+        env:
+          VITE_SUPABASE_URL: ${{ vars.VITE_SUPABASE_URL }}
+          VITE_SUPABASE_ANON_KEY: ${{ vars.VITE_SUPABASE_ANON_KEY }}
+          VITE_SUPABASE_STORAGE_KEY: ${{ vars.VITE_SUPABASE_STORAGE_KEY }}
+          VITE_VAPID_PUBLIC_KEY: ${{ vars.VITE_VAPID_PUBLIC_KEY }}
+
+      # --config e --name explícitos: evita o wrangler resolver outro config (incidente 2026-10-01).
+      - name: Deploy no Worker domus
+        run: npx --yes wrangler@4 deploy --config wrangler.jsonc --name domus --message "$GITHUB_REF_NAME"
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
