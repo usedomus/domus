@@ -12,7 +12,7 @@ import { buildMemoryContext, buildMemoryExecutors, MEMORY_PROMPT, MEMORY_TOOL_DE
 import { canWriteFinance, VIEWER_PROMPT } from './cato-roles.ts'
 import { buildShoppingCommitHandlers, buildShoppingContext, buildShoppingExecutors, SHOPPING_PROMPT, SHOPPING_TOOL_DEFINITIONS, type ShoppingSource } from './cato-shopping.ts'
 import { buildRecipeCommitHandlers, buildRecipeExecutors, RECIPE_TOOL_DEFINITIONS, RECIPES_PROMPT } from './cato-recipes.ts'
-import { ACCOUNT_TOOL_DEFINITIONS, ACCOUNTS_PROMPT, buildAccountExecutors } from './cato-accounts.ts'
+import { ACCOUNT_TOOL_DEFINITIONS, ACCOUNTS_PROMPT, buildAccountCommitHandlers, buildAccountExecutors } from './cato-accounts.ts'
 import { BUDGET_TOOL_DEFINITIONS, BUDGETS_PROMPT, buildBudgetCommitHandlers, buildBudgetExecutors } from './cato-budgets.ts'
 import { FIXED_EXPENSE_TOOL_DEFINITIONS, FIXED_EXPENSES_PROMPT, buildFixedExpenseCommitHandlers, buildFixedExpenseExecutors } from './cato-fixed-expenses.ts'
 import { buildReimbursementCommitHandlers, buildReimbursementExecutors, REIMBURSEMENT_TOOL_DEFINITIONS, REIMBURSEMENTS_PROMPT } from './cato-reimbursements.ts'
@@ -2853,6 +2853,7 @@ export function buildCommitHandlers(supabase: any, workspaceId: string, userId: 
     ...buildRecipeCommitHandlers(supabase, workspaceId, userId, origin),
     ...buildReimbursementCommitHandlers(supabase, workspaceId, userId),
     ...buildDebtCommitHandlers(supabase, workspaceId, userId),
+    ...buildAccountCommitHandlers(supabase, workspaceId),
     ...buildBudgetCommitHandlers(supabase, workspaceId),
     ...buildFixedExpenseCommitHandlers(supabase, workspaceId, origin === 'mcp' ? 'mcp' : 'cato'),
   };

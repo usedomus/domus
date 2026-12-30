@@ -20,7 +20,7 @@ const FIRST_PERSON_WRITE = /\b(registrei|lancei|lançei|anotei|cadastrei|criei|a
 // Título de "feito" no começo de linha ("Transação registrada.", "✅ Despesa lançada")
 // ou voz passiva explícita ("foi registrada", "lançada com sucesso").
 // Espaços antes do título sem quebra de linha ([^\S\n]): o \n já é o início da linha.
-const DONE_HEADLINE = /(?:^|\n)(?:[✅✔💸💰]|\uFE0F|[^\S\n])*(transa[çc][ãa]o|despesa|receita|lan[çc]amento|evento|categoria|tag|assinatura|or[çc]amento|transfer[êe]ncia)\s+(registrad|lan[çc]ad|criad|salv|apagad|exclu[íi]d|atualizad|cadastrad)[ao]s?\b/iu
+const DONE_HEADLINE = /(?:^|\n)(?:[✅✔💸💰]|\uFE0F|[^\S\n])*(transa[çc][ãa]o|despesa|receita|lan[çc]amento|evento|categoria|tag|assinatura|or[çc]amento|transfer[êe]ncia|conta|cart[ãa]o)\s+(registrad|lan[çc]ad|criad|salv|apagad|exclu[íi]d|atualizad|cadastrad)[ao]s?\b/iu
 const PASSIVE_DONE = /\b(foi|foram)\s+(registrad|lan[çc]ad|criad|salv|apagad|exclu[íi]d|atualizad|cadastrad)[ao]s?\b|\b(registrad|lan[çc]ad|criad|salv|cadastrad)[ao]s?\s+com\s+sucesso\b/i
 
 // Pedido de confirmação de uma ação que o Cato mesmo executaria.

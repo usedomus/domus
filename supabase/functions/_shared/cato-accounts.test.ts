@@ -1,7 +1,7 @@
 // deno-lint-ignore-file no-explicit-any
 // Rodar: deno test supabase/functions/_shared/cato-accounts.test.ts
-import { assert, assertEquals } from 'https://deno.land/std@0.168.0/testing/asserts.ts'
-import { ACCOUNT_TOOL_DEFINITIONS, bankDetailsText, buildAccountExecutors, formatPixKey } from './cato-accounts.ts'
+import { assert, assertEquals, assertRejects } from 'https://deno.land/std@0.168.0/testing/asserts.ts'
+import { ACCOUNT_TOOL_DEFINITIONS, bankDetailsText, buildAccountCommitHandlers, buildAccountExecutors, formatPixKey } from './cato-accounts.ts'
 import { buildMcpTools } from './mcp-server.ts'
 import { toolsForRole } from './cato-roles.ts'
 import { makeFakeSupabase } from './test-utils/fake-supabase.ts'
@@ -73,4 +73,87 @@ Deno.test('MCP e Visualizador: ferramenta de leitura', () => {
   const { tools } = buildMcpTools(ACCOUNT_TOOL_DEFINITIONS as any)
   assertEquals(tools.find((t) => t.name === 'get_account_bank_details')!.annotations.readOnlyHint, true)
   assertEquals(toolsForRole(ACCOUNT_TOOL_DEFINITIONS as any, 'viewer').length, 1)
+})
+
+// ─── Criar conta e cartão ───────────────────────────────────────────────────
+
+const createSeed = () => ({
+  accounts: [
+    { id: 'itau', workspace_id: WS, name: 'Itaú', archived: false, institution_id: 'i-itau' },
+    { id: 'itau-inv', workspace_id: WS, name: 'Itaú Investimentos', archived: false, institution_id: null },
+    { id: 'alheia', workspace_id: OTHER, name: 'Conta alheia', archived: false, institution_id: null },
+  ],
+  credit_cards: [{ id: 'k1', workspace_id: WS, name: 'Roxinho', archived: false }],
+  institutions: [
+    { id: 'i-itau', name: 'Itaú', workspace_id: null },
+    { id: 'i-alheia', name: 'Banco alheio', workspace_id: OTHER },
+  ],
+})
+const CARD = { name: 'Black', limit_amount: 5000, due_day: 4 }
+
+Deno.test('create_account: resolve a instituição sem acento e grava pela RPC no espaço do chamador', async () => {
+  const fake = makeFakeSupabase(createSeed())
+  const r: any = await buildAccountExecutors(fake, WS).propose_create_account({ name: ' Reserva ', type: 'checking', initial_balance: -10.5, institution_name: 'itau' })
+  assertEquals(r.action, 'create_account')
+  assert((await buildAccountCommitHandlers(fake, WS).create_account({ ...r.payload, id: 'itau', workspace_id: OTHER })).startsWith('Conta "Reserva" criada.'))
+  assertEquals(fake.rpcCalls, [{ name: 'upsert_account', args: {
+    p_id: null, p_name: 'Reserva', p_type: 'checking', p_initial_balance: -10.5, p_overdraft_limit: 0, p_is_default: false,
+    p_exclude_from_totals: false, p_institution_id: 'i-itau', p_additional_info: null, p_workspace_id: WS,
+  } }])
+})
+
+Deno.test('create_account: recusa entrada inválida, nome repetido e instituição de outro espaço', async () => {
+  const fake = makeFakeSupabase(createSeed())
+  const propose = buildAccountExecutors(fake, WS).propose_create_account
+  for (const args of [
+    {}, { name: '  ', type: 'cash' }, { name: 'X', type: 'poupança' }, { name: 'X', type: 'toString' },
+    { name: 'X', type: 'cash', initial_balance: '10' }, { name: 'X', type: 'cash', overdraft_limit: -1 },
+    { name: 'ITAU', type: 'checking' }, { name: 'X', type: 'cash', institution_name: 'Inexistente' },
+  ]) assert('error' in await propose(args), JSON.stringify(args))
+  await assertRejects(() => buildAccountCommitHandlers(fake, WS).create_account({ name: 'X', type: 'cash', institution_id: 'i-alheia' }), Error, 'Instituição não encontrada')
+  assertEquals(fake.rpcCalls, [])
+})
+
+Deno.test('create_credit_card: fechamento fixo, com conta de pagamento (nome exato ganha) e banco dela', async () => {
+  const fake = makeFakeSupabase(createSeed(), { create_credit_card_complete: () => ({ data: { id: 'novo' }, error: null }) })
+  const r: any = await buildAccountExecutors(fake, WS).propose_create_credit_card({ ...CARD, closing_day: 29, payment_account_name: 'itau', last_4_digits: ['1234', '1234', '0007'], current_invoice_amount: 80 })
+  assertEquals(await buildAccountCommitHandlers(fake, WS).create_credit_card(r.payload), 'Cartão "Black" criado. https://my.usedomus.app/credit-cards/novo/invoices')
+  assertEquals(fake.rpcCalls[0].args, {
+    p_name: 'Black', p_workspace_id: WS, p_institution_id: 'i-itau', p_limit_amount: 5000, p_closing_day: 29, p_due_day: 4,
+    p_default_payment_account_id: 'itau', p_color: '#000000', p_brand: 'outros', p_initial_balance: 80,
+    p_adjust_due_date_to_business_day: true, p_is_closing_date_dynamic: false, p_closing_days_buffer: null,
+    p_is_main: false, p_last_4_digits: '1234,0007',
+  })
+})
+
+Deno.test('create_credit_card: fechamento dinâmico', async () => {
+  const fake = makeFakeSupabase(createSeed(), { create_credit_card_complete: () => ({ data: { id: 'novo' }, error: null }) })
+  const r: any = await buildAccountExecutors(fake, WS).propose_create_credit_card({ ...CARD, closing_days_before_due: 7, adjust_due_date_to_business_day: false })
+  await buildAccountCommitHandlers(fake, WS).create_credit_card(r.payload)
+  const a = fake.rpcCalls[0].args
+  assertEquals([a.p_is_closing_date_dynamic, a.p_closing_days_buffer, a.p_closing_day, a.p_adjust_due_date_to_business_day, a.p_last_4_digits], [true, 7, 1, false, null])
+})
+
+Deno.test('create_credit_card: recusa entrada inválida, nome repetido e conta de outro espaço', async () => {
+  const fake = makeFakeSupabase(createSeed())
+  const propose = buildAccountExecutors(fake, WS).propose_create_credit_card
+  for (const args of [
+    {}, CARD, { ...CARD, closing_day: 1, closing_days_before_due: 7 }, { ...CARD, closing_day: 32 }, { ...CARD, closing_days_before_due: 0 },
+    { ...CARD, closing_day: 1, due_day: 0 }, { ...CARD, closing_day: 1, limit_amount: undefined }, { ...CARD, closing_day: 1, name: 'roxinho' },
+    { ...CARD, closing_day: 1, last_4_digits: ['4111111111111111'] }, { ...CARD, closing_day: 1, current_invoice_amount: -1 },
+    { ...CARD, closing_day: 1, color: 'roxo' }, { ...CARD, closing_day: 1, payment_account_name: 'Conta alheia' },
+  ]) assert('error' in await propose(args), JSON.stringify(args))
+  await assertRejects(() => buildAccountCommitHandlers(fake, WS).create_credit_card({ ...CARD, closing_day: 1, payment_account_id: 'alheia' }), Error, 'Conta de pagamento não encontrada')
+  assertEquals(fake.rpcCalls, [])
+})
+
+Deno.test('MCP: criar conta e cartão são escrita não destrutiva e ficam fora do Visualizador', () => {
+  const { tools, routes } = buildMcpTools(ACCOUNT_TOOL_DEFINITIONS)
+  for (const name of ['create_account', 'create_credit_card']) {
+    assertEquals(routes.get(name), { catoName: `propose_${name}`, kind: 'write' })
+    const tool = tools.find((t) => t.name === name)!
+    assertEquals([tool.annotations.readOnlyHint, tool.annotations.destructiveHint], [false, false])
+    assert(tool.description.startsWith('Criar um') && !tool.description.includes('confirmar antes'), tool.description)
+  }
+  assertEquals(toolsForRole(ACCOUNT_TOOL_DEFINITIONS, 'viewer').map((d) => d.function.name), ['get_account_bank_details'])
 })

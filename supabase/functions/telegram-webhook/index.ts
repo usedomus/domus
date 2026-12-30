@@ -164,6 +164,8 @@ const NOT_LINKED_TEXT = '🔒 <b>Esse chat ainda não está vinculado</b> a nenh
 const ACTION_CARD: Record<string, { emoji: string; title: string }> = {
   update_transaction: { emoji: '✏️', title: 'Transação atualizada' },
   delete_transaction: { emoji: '🗑️', title: 'Transação apagada' },
+  create_account: { emoji: '🏦', title: 'Conta criada' },
+  create_credit_card: { emoji: '💳', title: 'Cartão criado' },
   create_category: { emoji: '🏷️', title: 'Categoria criada' },
   rename_category: { emoji: '✏️', title: 'Categoria renomeada' },
   delete_category: { emoji: '🗑️', title: 'Categoria apagada' },
