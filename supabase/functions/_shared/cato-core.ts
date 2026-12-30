@@ -459,7 +459,7 @@ export function buildToolDefinitions() {
           properties: {
             start_date: dateProp,
             end_date: dateProp,
-            type: { type: 'string', enum: ['income', 'expense', 'transfer'] },
+            type: { type: 'string', enum: ['income', 'expense', 'transfer'], description: 'income = receita, expense = despesa, transfer = transferência' },
             category_name: { type: 'string', description: 'Nome (ou parte do nome) de uma categoria' },
             tag_name: { type: 'string', description: 'Nome (ou parte do nome) de uma tag' },
             account_name: { type: 'string', description: 'Nome (ou parte do nome) de uma conta bancária' },
@@ -483,11 +483,11 @@ export function buildToolDefinitions() {
           properties: {
             start_date: dateProp,
             end_date: dateProp,
-            type: { type: 'string', enum: ['income', 'expense', 'transfer'] },
-            category_name: { type: 'string' },
-            tag_name: { type: 'string' },
-            account_name: { type: 'string' },
-            credit_card_name: { type: 'string' }
+            type: { type: 'string', enum: ['income', 'expense', 'transfer'], description: 'income = receita, expense = despesa, transfer = transferência' },
+            category_name: { type: 'string', description: 'Nome (ou parte) da categoria' },
+            tag_name: { type: 'string', description: 'Nome (ou parte) da tag' },
+            account_name: { type: 'string', description: 'Nome (ou parte) da conta' },
+            credit_card_name: { type: 'string', description: 'Nome (ou parte) do cartão de crédito' }
           },
           required: []
         }
@@ -517,8 +517,8 @@ export function buildToolDefinitions() {
           type: 'object',
           properties: {
             account_name: { type: 'string', description: 'Se omitido, retorna todas as contas' },
-            month: { type: 'integer' },
-            year: { type: 'integer' }
+            month: { type: 'integer', description: '1-12, padrão mês atual' },
+            year: { type: 'integer', description: 'padrão ano atual' }
           },
           required: []
         }
@@ -550,7 +550,7 @@ export function buildToolDefinitions() {
         parameters: {
           type: 'object',
           properties: {
-            type: { type: 'string', enum: ['expense', 'income'] },
+            type: { type: 'string', enum: ['expense', 'income'], description: 'income = receita, expense = despesa' },
             amount: { type: 'number', description: 'Valor, sempre positivo' },
             date: { type: 'string', description: 'Data (e hora, se souber) no formato YYYY-MM-DD ou YYYY-MM-DDTHH:MM:SS. Se a fonte da informação mostrar um horário (ex: comprovante de maquininha com "13/09/2026 · 12:29"), SEMPRE inclua a hora — o horário do cadastro deve ser o horário real da compra, não meia-noite nem o horário em que a mensagem foi enviada.' },
             merchant_name: { type: 'string', description: 'Nome do ESTABELECIMENTO/vendedor de verdade (ex: nome do lojista, do CNPJ/CPF, do comércio) — NUNCA o nome da maquininha/adquirente/processadora de pagamento (Stone, Cielo, Rede, GetNet, PagSeguro, SumUp etc. são só quem processou o pagamento, não quem vendeu). Num comprovante de maquininha, o nome do lojista costuma vir logo abaixo de "VIA LOJISTA" ou perto do CPF/CNPJ — é isso que vai aqui, nunca a marca da maquininha.' },
@@ -560,8 +560,8 @@ export function buildToolDefinitions() {
             card_last_4_digits: { type: 'string', description: 'Últimos 4 dígitos do cartão, se aparecerem legíveis no comprovante/nota (ex: "VISA •••• 5782" → "5782"). Preencha isso SEMPRE que o documento mostrar os 4 dígitos, mesmo já tendo preenchido credit_card_name — o nome impresso no comprovante (bandeira/banco) quase nunca bate com o apelido que o usuário deu ao cartão no app, mas os 4 dígitos são um jeito confiável de achar o cartão certo mesmo assim.' },
             invoice_month: { type: 'integer', description: 'Só pra CARTÃO, e só se precisar forçar a fatura (mês 1-12): a fatura já vem calculada pela data e aparece no resumo pra confirmar — use isso só quando a pessoa disser explicitamente "bota na fatura de tal mês" ou a fatura calculada aparecer visivelmente errada (perto da borda do fechamento). Precisa vir junto com invoice_year.' },
             invoice_year: { type: 'integer', description: 'Ano da invoice_month, se ela for usada.' },
-            tag_names: { type: 'array', items: { type: 'string' } },
-            notes: { type: 'string' }
+            tag_names: { type: 'array', items: { type: 'string' }, description: 'Tags existentes, pelo nome exato (de list_tags); nome desconhecido é ignorado' },
+            notes: { type: 'string', description: 'Observações (opcional)' }
           },
           required: ['type', 'amount', 'merchant_name']
         }
@@ -588,7 +588,7 @@ export function buildToolDefinitions() {
               type: 'object',
               description: 'Só se a transferência se repete. kind "fixed" = todo mês sem fim (ex.: guardar R$ 500 todo dia 5); "installment" = N vezes (total_count 2-120), com period e interval_days quando period="custom".',
               properties: {
-                kind: { type: 'string', enum: ['fixed', 'installment'] },
+                kind: { type: 'string', enum: ['fixed', 'installment'], description: 'fixed = todo mês, sem fim; installment = total_count vezes' },
                 total_count: { type: 'integer', description: 'Quantas vezes (2-120), só pra installment.' },
                 period: { type: 'string', enum: ['monthly', 'daily', 'weekly', 'quarterly', 'yearly', 'custom'], description: 'Só pra installment. Padrão monthly.' },
                 interval_days: { type: 'integer', description: 'De quantos em quantos dias, só com period="custom".' },
@@ -609,7 +609,7 @@ export function buildToolDefinitions() {
           type: 'object',
           properties: {
             card_name: { type: 'string', description: 'Nome (ou parte) do cartão.' },
-            action: { type: 'string', enum: ['close_now', 'set_date', 'reset'] },
+            action: { type: 'string', enum: ['close_now', 'set_date', 'reset'], description: 'close_now = fecha agora; set_date = usa closing_date; reset = volta ao padrão do cartão' },
             closing_date: { type: 'string', description: 'Só com action="set_date": último dia de compras da fatura (YYYY-MM-DD).' },
             invoice_month: { type: 'integer', description: 'Mês (1-12) da fatura (mês do vencimento). Padrão: a fatura aberta mais antiga (a atual).' },
             invoice_year: { type: 'integer', description: 'Ano da invoice_month.' },
@@ -633,7 +633,7 @@ export function buildToolDefinitions() {
             amount: { type: 'number', description: 'Valor pago. Padrão: o que falta pagar da fatura.' },
             date: { type: 'string', description: 'Data do pagamento YYYY-MM-DD. Padrão: hoje.' },
             fees: { type: 'number', description: 'Encargos (juros/multa) pagos junto, se houver.' },
-            notes: { type: 'string' },
+            notes: { type: 'string', description: 'Observações (opcional)' },
             roll_remainder: { type: 'boolean', description: 'Pagamento parcial de fatura FECHADA: true joga o que faltou pra próxima fatura ("Saldo Rolado") e esta fica paga.' },
             set_default_account: { type: 'boolean', description: 'true = esta conta vira a conta padrão de pagamento do cartão.' },
           },
@@ -649,7 +649,7 @@ export function buildToolDefinitions() {
         parameters: {
           type: 'object',
           properties: {
-            type: { type: 'string', enum: ['expense', 'income'] },
+            type: { type: 'string', enum: ['expense', 'income'], description: 'income = receita, expense = despesa' },
             amount: { type: 'number', description: 'Valor de CADA parcela (o que aparece na fatura/comprovante, ex: "R$ 108,49 — Parcela 1 de 3" → 108.49), a menos que value_mode seja "total".' },
             value_mode: { type: 'string', enum: ['parcel', 'total'], description: '"parcel" (padrão): amount é o valor de cada parcela. "total": amount é o valor total da compra, dividido em total_count parcelas iguais (resto de centavos na 1ª).' },
             total_count: { type: 'integer', description: 'Quantidade de parcelas, entre 2 e 120.' },
@@ -663,8 +663,8 @@ export function buildToolDefinitions() {
             done: { type: 'boolean', description: 'Marca a parcela de start_number como já efetivada (ex: comprovante de compra feita hoje). Padrão false.' },
             invoice_month: { type: 'integer', description: 'Só pra CARTÃO, e só se precisar forçar a fatura da 1ª parcela (mês 1-12) — as seguintes andam sozinhas a partir dela. A fatura já vem calculada pela data e aparece no resumo pra confirmar — use isso só quando a pessoa disser explicitamente "bota na fatura de tal mês" ou a fatura calculada aparecer visivelmente errada. Precisa vir junto com invoice_year.' },
             invoice_year: { type: 'integer', description: 'Ano da invoice_month, se ela for usada.' },
-            tag_names: { type: 'array', items: { type: 'string' } },
-            notes: { type: 'string' }
+            tag_names: { type: 'array', items: { type: 'string' }, description: 'Tags existentes, pelo nome exato (de list_tags); nome desconhecido é ignorado' },
+            notes: { type: 'string', description: 'Observações (opcional)' }
           },
           required: ['type', 'amount', 'total_count', 'first_date', 'merchant_name']
         }
@@ -679,15 +679,15 @@ export function buildToolDefinitions() {
           type: 'object',
           properties: {
             transaction_id: { type: 'string', description: 'id retornado por query_transactions' },
-            amount: { type: 'number' },
+            amount: { type: 'number', description: 'Novo valor, sempre positivo' },
             date: dateProp,
             due_date: { type: 'string', description: 'Vencimento no formato YYYY-MM-DD' },
             created_at: { type: 'string', description: 'Data de lançamento (a hora real da compra), YYYY-MM-DDTHH:MM:SS em horário de Brasília — é a "Data de lançamento" da tela, diferente de date (só o dia).' },
-            merchant_name: { type: 'string' },
-            category_name: { type: 'string' },
+            merchant_name: { type: 'string', description: 'Novo estabelecimento/descrição' },
+            category_name: { type: 'string', description: 'Nome (ou parte) da categoria nova' },
             tag_names: { type: 'array', items: { type: 'string' }, description: 'Lista COMPLETA de tags que a transação deve ficar (substitui as atuais; [] remove todas). Nomes exatos de list_tags.' },
-            done: { type: 'boolean' },
-            notes: { type: 'string' }
+            done: { type: 'boolean', description: 'true = efetivada, false = pendente' },
+            notes: { type: 'string', description: 'Novas observações' }
           },
           required: ['transaction_id']
         }
@@ -700,7 +700,7 @@ export function buildToolDefinitions() {
         description: 'Propõe apagar uma transação existente (achada antes via query_transactions).',
         parameters: {
           type: 'object',
-          properties: { transaction_id: { type: 'string' } },
+          properties: { transaction_id: { type: 'string', description: 'id retornado por query_transactions' } },
           required: ['transaction_id']
         }
       }
@@ -727,8 +727,8 @@ export function buildToolDefinitions() {
         parameters: {
           type: 'object',
           properties: {
-            name: { type: 'string' },
-            type: { type: 'string', enum: ['income', 'expense'] },
+            name: { type: 'string', description: 'Nome da categoria nova' },
+            type: { type: 'string', enum: ['income', 'expense'], description: 'income = receita, expense = despesa' },
             parent_name: { type: 'string', description: 'Categoria-pai, opcional' }
           },
           required: ['name', 'type']
@@ -743,9 +743,9 @@ export function buildToolDefinitions() {
         parameters: {
           type: 'object',
           properties: {
-            category_name: { type: 'string' },
-            type: { type: 'string', enum: ['income', 'expense'] },
-            new_name: { type: 'string' }
+            category_name: { type: 'string', description: 'Nome (ou parte) da categoria atual; precisa bater com uma só' },
+            type: { type: 'string', enum: ['income', 'expense'], description: 'Tipo da categoria: income = receita, expense = despesa' },
+            new_name: { type: 'string', description: 'Nome novo' }
           },
           required: ['category_name', 'type', 'new_name']
         }
@@ -755,12 +755,12 @@ export function buildToolDefinitions() {
       type: 'function',
       function: {
         name: 'propose_delete_category',
-        description: 'Propõe apagar uma categoria. Recusa (com motivo) se ela tiver transação, orçamento ou subcategoria vinculada.',
+        description: 'Propõe apagar uma categoria. Recusa (com motivo) se ela tiver transação, orçamento ou subcategoria vinculada. Categoria padrão do Domus não é apagada: fica oculta neste espaço e dá pra restaurar.',
         parameters: {
           type: 'object',
           properties: {
-            category_name: { type: 'string' },
-            type: { type: 'string', enum: ['income', 'expense'] }
+            category_name: { type: 'string', description: 'Nome (ou parte) da categoria; precisa bater com uma só' },
+            type: { type: 'string', enum: ['income', 'expense'], description: 'Tipo da categoria: income = receita, expense = despesa' }
           },
           required: ['category_name', 'type']
         }
@@ -774,7 +774,7 @@ export function buildToolDefinitions() {
         parameters: {
           type: 'object',
           properties: {
-            name: { type: 'string' },
+            name: { type: 'string', description: 'Nome da tag nova' },
             color: { type: 'string', description: 'Cor hex, opcional' }
           },
           required: ['name']
@@ -788,7 +788,7 @@ export function buildToolDefinitions() {
         description: 'Propõe renomear uma tag existente.',
         parameters: {
           type: 'object',
-          properties: { tag_name: { type: 'string' }, new_name: { type: 'string' } },
+          properties: { tag_name: { type: 'string', description: 'Nome (ou parte) da tag atual; precisa bater com uma só' }, new_name: { type: 'string', description: 'Nome novo' } },
           required: ['tag_name', 'new_name']
         }
       }
@@ -800,7 +800,7 @@ export function buildToolDefinitions() {
         description: 'Propõe apagar uma tag (remove ela de qualquer transação vinculada).',
         parameters: {
           type: 'object',
-          properties: { tag_name: { type: 'string' } },
+          properties: { tag_name: { type: 'string', description: 'Nome (ou parte) da tag; precisa bater com uma só' } },
           required: ['tag_name']
         }
       }
@@ -813,13 +813,13 @@ export function buildToolDefinitions() {
         parameters: {
           type: 'object',
           properties: {
-            name: { type: 'string' },
-            amount: { type: 'number' },
-            frequency: { type: 'string', enum: ['monthly', 'yearly', 'weekly'] },
+            name: { type: 'string', description: 'Nome da assinatura (ex.: "Netflix")' },
+            amount: { type: 'number', description: 'Valor de cada cobrança, sempre positivo' },
+            frequency: { type: 'string', enum: ['monthly', 'yearly', 'weekly'], description: 'monthly = mensal, yearly = anual, weekly = semanal' },
             next_due_date: dateProp,
-            account_name: { type: 'string' },
-            credit_card_name: { type: 'string' },
-            category_name: { type: 'string' }
+            account_name: { type: 'string', description: 'Nome (ou parte) da conta onde cobra — use isso OU credit_card_name, nunca os dois' },
+            credit_card_name: { type: 'string', description: 'Nome (ou parte) do cartão onde cobra — use isso OU account_name, nunca os dois' },
+            category_name: { type: 'string', description: 'Nome (ou parte) da categoria de despesa' }
           },
           required: ['name', 'amount', 'frequency', 'next_due_date']
         }
@@ -833,11 +833,11 @@ export function buildToolDefinitions() {
         parameters: {
           type: 'object',
           properties: {
-            subscription_name: { type: 'string' },
-            amount: { type: 'number' },
-            active: { type: 'boolean' },
+            subscription_name: { type: 'string', description: 'Nome (ou parte) da assinatura; precisa bater com uma só' },
+            amount: { type: 'number', description: 'Novo valor de cada cobrança, sempre positivo' },
+            active: { type: 'boolean', description: 'false = pausar, true = reativar' },
             next_due_date: dateProp,
-            category_name: { type: 'string' }
+            category_name: { type: 'string', description: 'Nome (ou parte) da categoria de despesa nova' }
           },
           required: ['subscription_name']
         }
@@ -850,7 +850,7 @@ export function buildToolDefinitions() {
         description: 'Propõe apagar uma assinatura existente.',
         parameters: {
           type: 'object',
-          properties: { subscription_name: { type: 'string' } },
+          properties: { subscription_name: { type: 'string', description: 'Nome (ou parte) da assinatura; precisa bater com uma só' } },
           required: ['subscription_name']
         }
       }
@@ -865,7 +865,7 @@ export function buildToolDefinitions() {
           properties: {
             item_name: { type: 'string', description: 'Nome do item de estoque, ex: "leite", "detergente"' },
             quantity: { type: 'number', description: 'Quantidade a dar baixa, sempre positiva' },
-            notes: { type: 'string' }
+            notes: { type: 'string', description: 'Observações (opcional)' }
           },
           required: ['item_name', 'quantity']
         }
@@ -886,7 +886,7 @@ export function buildToolDefinitions() {
             unit: { type: 'string', description: 'Unidade de contagem (un, pacote, garrafa, caixa) — só relevante se for criar item novo. Default: un' },
             expiration_date: { type: 'string', description: 'Data de validade no formato YYYY-MM-DD, se informada' },
             unit_price: { type: 'number', description: 'Preço pago por unidade, ex: 5.49' },
-            notes: { type: 'string' }
+            notes: { type: 'string', description: 'Observações (opcional)' }
           },
           required: ['item_name', 'quantity']
         }

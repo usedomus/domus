@@ -267,12 +267,12 @@ const scopeProp = {
   description: 'Evento que se repete: one = só esta ocorrência, forward = esta e as próximas (só Domus), all = a série toda. Pergunte ao usuário se não ficou claro.',
 }
 const eventFieldProps = {
-  title: { type: 'string' },
+  title: { type: 'string', description: 'Título do compromisso' },
   date: dayProp,
   start_time: timeProp('Hora de início'),
   end_time: timeProp('Hora de fim'),
-  location: { type: 'string' },
-  notes: { type: 'string' },
+  location: { type: 'string', description: 'Local (opcional)' },
+  notes: { type: 'string', description: 'Observações (opcional)' },
   reminder_minutes: { type: 'integer', description: 'Lembrete em minutos antes (0 = na hora, 60 = 1 h, 1440 = 1 dia). Dia todo: conta a partir das 9h.' },
   cost_amount: { type: 'number', description: 'Custo do compromisso: cria uma despesa pendente no dia do evento. Só para evento que não se repete.' },
   account_name: { type: 'string', description: 'Conta do custo (ou credit_card_name)' },
@@ -285,15 +285,15 @@ export const CALENDAR_TOOL_DEFINITIONS = [
     type: 'function',
     function: {
       name: 'query_events',
-      description: 'Lista compromissos da agenda (Domus e Google) num período, com repetições já expandidas. Use para perguntas além dos 7 dias do contexto ou para achar o id de um evento.',
+      description: 'Lista compromissos da agenda (Domus e Google) num período, com repetições já expandidas. Use para qualquer período além dos próximos 7 dias ou para achar o id de um evento.',
       parameters: {
         type: 'object',
         properties: {
           from: { ...dayProp, description: 'Início (YYYY-MM-DD), padrão hoje' },
           to: { ...dayProp, description: 'Fim (YYYY-MM-DD), padrão 30 dias depois do início; máx. 90 dias' },
           text: { type: 'string', description: 'Parte do título, local ou observação' },
-          calendar_name: { type: 'string' },
-          only_with_cost: { type: 'boolean' },
+          calendar_name: { type: 'string', description: 'Nome (ou parte) da agenda' },
+          only_with_cost: { type: 'boolean', description: 'true = só compromissos com custo' },
         },
         required: [],
       },
@@ -317,7 +317,7 @@ export const CALENDAR_TOOL_DEFINITIONS = [
         properties: {
           ...eventFieldProps,
           calendar_name: { type: 'string', description: 'Agenda; se omitida, usa a primeira agenda do Domus' },
-          repeat: { type: 'string', enum: REPEATS },
+          repeat: { type: 'string', enum: REPEATS, description: 'Repetição. Padrão none (não repete)' },
           repeat_until: { ...dayProp, description: 'Último dia da repetição (YYYY-MM-DD)' },
         },
         required: ['title', 'date'],
@@ -328,16 +328,16 @@ export const CALENDAR_TOOL_DEFINITIONS = [
     type: 'function',
     function: {
       name: 'propose_update_event',
-      description: 'Propõe alterar um compromisso (id vindo do contexto AGENDA ou de query_events). Só inclua os campos que mudam.',
+      description: 'Propõe alterar um compromisso (id vindo da agenda dos próximos 7 dias ou de query_events). Só inclua os campos que mudam.',
       parameters: {
         type: 'object',
         properties: {
-          event_id: { type: 'string' },
+          event_id: { type: 'string', description: 'id do compromisso (de query_events)' },
           occurrence_day: { ...dayProp, description: 'Dia da ocorrência (campo dia=) — obrigatório para evento que se repete' },
           scope: scopeProp,
           ...eventFieldProps,
           remove_cost: { type: 'boolean', description: 'Tira o custo (apaga a despesa pendente ligada)' },
-          remove_reminder: { type: 'boolean' },
+          remove_reminder: { type: 'boolean', description: 'true = tira o lembrete' },
         },
         required: ['event_id'],
       },
@@ -351,7 +351,7 @@ export const CALENDAR_TOOL_DEFINITIONS = [
       parameters: {
         type: 'object',
         properties: {
-          event_id: { type: 'string' },
+          event_id: { type: 'string', description: 'id do compromisso (de query_events)' },
           occurrence_day: { ...dayProp, description: 'Dia da ocorrência — obrigatório para evento que se repete' },
           scope: scopeProp,
           delete_cost: { type: 'boolean', description: 'Também apaga a despesa ligada, se ainda estiver pendente. Padrão true.' },

@@ -248,12 +248,12 @@ Deno.test('editar conta e cartão: o commit não sai do espaço nem grava coluna
   assertEquals(fake.calls.filter((c) => c.op === 'update').map((c) => c.payload), [{ name: 'Ok' }, { name: 'Ok' }])
 })
 
-Deno.test('MCP: criar e editar conta e cartão são escrita não destrutiva e ficam fora do Visualizador', () => {
+Deno.test('MCP: criar (não destrutivo) e editar (destrutivo) conta e cartão são escrita e ficam fora do Visualizador', () => {
   const { tools, routes } = buildMcpTools(ACCOUNT_TOOL_DEFINITIONS)
   for (const name of ['create_account', 'create_credit_card', 'update_account', 'update_credit_card']) {
     assertEquals(routes.get(name), { catoName: `propose_${name}`, kind: 'write' })
     const tool = tools.find((t) => t.name === name)!
-    assertEquals([tool.annotations.readOnlyHint, tool.annotations.destructiveHint], [false, false])
+    assertEquals([tool.annotations.readOnlyHint, tool.annotations.destructiveHint], [false, name.startsWith('update_')])
     assert(/^(Criar um|Editar, arquivar)/.test(tool.description) && !tool.description.includes('confirmar antes'), tool.description)
   }
   assertEquals(toolsForRole(ACCOUNT_TOOL_DEFINITIONS, 'viewer').map((d) => d.function.name), ['get_account_bank_details'])

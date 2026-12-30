@@ -67,14 +67,95 @@ export function mcpNameFor(catoName: string): string {
   return RENAMES[catoName] ?? catoName.replace(/^propose_/, '')
 }
 
+// Título que o cliente MCP mostra no lugar do nome técnico. Ferramenta nova
+// entra aqui (mcp-server.test.ts cobra).
+const TITLES: Record<string, string> = {
+  list_categories: 'Listar categorias',
+  list_tags: 'Listar tags',
+  query_transactions: 'Buscar lançamentos',
+  get_spending_total: 'Somar lançamentos',
+  get_category_spending_summary: 'Gastos por categoria',
+  get_account_monthly_summary: 'Resumo mensal das contas',
+  get_credit_card_invoices: 'Faturas do cartão',
+  create_transaction: 'Criar lançamento',
+  create_transfer: 'Transferir entre contas',
+  set_invoice_closing: 'Mudar fechamento da fatura',
+  pay_invoice: 'Pagar fatura',
+  create_installment_purchase: 'Criar compra parcelada',
+  update_transaction: 'Editar lançamento',
+  delete_transaction: 'Apagar lançamento',
+  create_rule: 'Criar regra de categorização',
+  create_category: 'Criar categoria',
+  rename_category: 'Renomear categoria',
+  delete_category: 'Apagar categoria',
+  create_tag: 'Criar tag',
+  rename_tag: 'Renomear tag',
+  delete_tag: 'Apagar tag',
+  create_subscription: 'Criar assinatura',
+  update_subscription: 'Editar assinatura',
+  delete_subscription: 'Apagar assinatura',
+  consume_estoque_item: 'Dar baixa no estoque',
+  add_estoque_entry: 'Dar entrada no estoque',
+  get_cashflow_projection: 'Projeção do fluxo de caixa',
+  get_payables: 'Ver A pagar',
+  query_events: 'Buscar compromissos',
+  get_day_agenda: 'Agenda do dia',
+  create_event: 'Criar compromisso',
+  update_event: 'Editar compromisso',
+  delete_event: 'Apagar compromisso',
+  save_memory: 'Guardar memória',
+  forget_memory: 'Apagar memória',
+  list_shopping_lists: 'Ver listas de compras',
+  add_shopping_items: 'Adicionar itens à lista de compras',
+  check_shopping_items: 'Marcar itens da lista de compras',
+  create_shopping_list: 'Criar lista de compras',
+  search_recipes: 'Buscar receitas',
+  get_recipe: 'Ver receita',
+  save_recipe: 'Salvar receita',
+  update_recipe: 'Editar receita',
+  log_cooked: 'Registrar receita feita',
+  add_recipe_to_shopping: 'Mandar receita para a lista de compras',
+  delete_recipe: 'Apagar receita',
+  get_receivables: 'Ver A receber',
+  list_finance_attachments: 'Listar anexos',
+  request_reimbursement: 'Pedir reembolso',
+  register_receivable_payment: 'Registrar recebimento',
+  close_receivable: 'Encerrar a receber',
+  reopen_receivable: 'Reabrir a receber',
+  attach_finance_file: 'Anexar arquivo',
+  create_receivable: 'Criar a receber',
+  update_receivable: 'Editar a receber',
+  delete_receivable: 'Apagar a receber',
+  create_payable: 'Criar dívida no A pagar',
+  update_payable: 'Editar dívida do A pagar',
+  pay_payable_item: 'Dar baixa no A pagar',
+  get_account_bank_details: 'Dados bancários das contas',
+  create_account: 'Criar conta',
+  create_credit_card: 'Criar cartão de crédito',
+  update_account: 'Editar ou arquivar conta',
+  update_credit_card: 'Editar ou arquivar cartão',
+  list_budgets: 'Ver orçamentos',
+  create_budget: 'Criar orçamento',
+  update_budget: 'Editar orçamento',
+  delete_budget: 'Apagar orçamento',
+  get_fixed_expenses: 'Ver gastos fixos',
+  classify_fixed_expenses: 'Classificar gastos fixos',
+  save_fixed_expense_report: 'Gravar relatório de gastos fixos',
+}
+
+// Descrições e erros do Cato citam propose_*; aqui viram os nomes do MCP.
+const withMcpNames = (value: string) => value.replace(/propose_[a-z_]+/g, (name) => mcpNameFor(name))
+
 // "Propõe criar X. Retorna um resumo pro usuário confirmar antes de gravar."
 // → "Criar X. Grava na hora (sem etapa de confirmação no Domus)."
 export function adaptWriteDescription(description: string): string {
   const withoutConfirm = description
-    .replace(/(?<!\s)\s*Retorna um resumo (?:pro usuário |para o usuário |pra )?confirmar antes de gravar\.?/gi, '')
+    .replace(/(?<!\s)\s*Retorna um resumo (?:pro usuário |para o usuário |pra )?confirmar antes de (?:gravar|apagar)\.?/gi, '')
+    // Instrução só do chat do Domus (attach_finance_file).
+    .replace(/No chat do Domus [^.]*\. Cliente MCP: mande/, 'Mande')
     .trim()
   const verb = withoutConfirm.replace(/^Propõe\s+(\S)/, (_m, first: string) => first.toUpperCase())
-  return `${verb} Grava na hora (sem etapa de confirmação no Domus).`
+  return `${withMcpNames(verb)} Grava na hora (sem etapa de confirmação no Domus).`
 }
 
 export function buildMcpTools(definitions: CatoToolDefinition[]): { tools: McpTool[]; routes: Map<string, McpRoute> } {
@@ -95,10 +176,11 @@ export function buildMcpTools(definitions: CatoToolDefinition[]): { tools: McpTo
     const name = mcpNameFor(catoName)
     tools.push({
       name,
-      description: isWrite ? adaptWriteDescription(def.function.description) : def.function.description,
+      title: TITLES[name],
+      description: isWrite ? adaptWriteDescription(def.function.description) : withMcpNames(def.function.description),
       inputSchema: def.function.parameters ?? { type: 'object', properties: {} },
       annotations: isWrite || isDirectWrite
-        ? { readOnlyHint: false, destructiveHint: name.startsWith('delete_') || name.startsWith('forget_'), idempotentHint: false, openWorldHint: false }
+        ? { readOnlyHint: false, destructiveHint: /^(delete|forget|update)_/.test(name), idempotentHint: false, openWorldHint: false }
         : { readOnlyHint: true, openWorldHint: false },
     })
     routes.set(name, { catoName, kind: isWrite ? 'write' : 'read' })
@@ -139,7 +221,7 @@ export async function callTool(name: string, args: unknown, routes: Map<string, 
     const executor = deps.executors[route.catoName!]
     if (!executor) return text(`Ferramenta indisponível: ${name}`, true)
     const result = await executor(input)
-    if (result?.error) return text(String(result.error), true)
+    if (result?.error) return text(withMcpNames(String(result.error)), true)
     // ui_block é pro chat do Domus desenhar; pra IA conectada é só ruído.
     if (route.kind === 'read') return text(JSON.stringify(withoutUiBlock(result)))
 
@@ -150,7 +232,7 @@ export async function callTool(name: string, args: unknown, routes: Map<string, 
     return text(result.summary ? `${message}\n\n${result.summary}` : message)
   } catch (err) {
     // Handlers lançam Error com mensagem pro usuário; nunca a stack.
-    return text(err instanceof Error ? err.message : 'Erro ao executar a ferramenta.', true)
+    return text(err instanceof Error ? withMcpNames(err.message) : 'Erro ao executar a ferramenta.', true)
   }
 }
 

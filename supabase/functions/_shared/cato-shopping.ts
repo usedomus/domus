@@ -52,7 +52,7 @@ export const SHOPPING_TOOL_DEFINITIONS = [
         type: 'object',
         properties: {
           list_name: { type: 'string', description: 'Nome (ou parte) da lista' },
-          items: { type: 'array', items: itemSchema, minItems: 1 },
+          items: { type: 'array', items: itemSchema, minItems: 1, description: 'Itens a adicionar' },
         },
         required: ['items'],
       },
@@ -84,7 +84,7 @@ export const SHOPPING_TOOL_DEFINITIONS = [
         properties: {
           name: { type: 'string', description: 'Nome da lista (ex.: "Churrasco de sábado")' },
           store_name: { type: 'string', description: 'Loja (opcional)' },
-          items: { type: 'array', items: itemSchema, minItems: 1 },
+          items: { type: 'array', items: itemSchema, minItems: 1, description: 'Itens da lista' },
         },
         required: ['name', 'items'],
       },

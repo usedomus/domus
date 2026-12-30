@@ -59,7 +59,34 @@ Deno.test('nomes e descrições de escrita', () => {
     adaptWriteDescription('Propõe criar um compromisso na agenda. Retorna um resumo para o usuário confirmar antes de gravar.'),
     'Criar um compromisso na agenda. Grava na hora (sem etapa de confirmação no Domus).',
   )
-  for (const t of tools) assert(!/Propõe|confirmar antes de gravar/.test(t.description), t.name)
+  for (const t of tools) assert(!/Propõe|confirmar antes de/.test(t.description), t.name)
+})
+
+Deno.test('toda ferramenta tem título, todo parâmetro tem descrição, sem propose_*', () => {
+  // deno-lint-ignore no-explicit-any
+  const check = (schema: any, path: string) => {
+    // deno-lint-ignore no-explicit-any
+    for (const [key, prop] of Object.entries<any>(schema?.properties ?? {})) {
+      assert(prop.description, `${path}.${key} sem descrição`)
+      check(prop, `${path}.${key}`)
+      check(prop.items, `${path}.${key}[]`)
+    }
+  }
+  for (const t of tools) {
+    assert(t.title, `${t.name} sem título`)
+    assert(!JSON.stringify(t).includes('propose_'), t.name)
+    check(t.inputSchema, t.name)
+  }
+  assertEquals(new Set(tools.map((t) => t.title)).size, tools.length)
+  assertEquals(byName.get('update_payable')!.annotations.destructiveHint, true)
+})
+
+Deno.test('callTool: erro cita o nome do MCP, não propose_*', async () => {
+  const deps = fakeDeps()
+  deps.executors.list_tags = async () => ({ error: 'use propose_update_budget.' })
+  deps.commitHandlers.rename_tag = async () => { throw new Error('use propose_estoque_entry.') }
+  assertEquals((await callTool('list_tags', {}, routes, deps)).content[0].text, 'use update_budget.')
+  assertEquals((await callTool('rename_tag', {}, routes, deps)).content[0].text, 'use add_estoque_entry.')
 })
 
 const fakeDeps = (log: string[] = []): ToolDeps => ({

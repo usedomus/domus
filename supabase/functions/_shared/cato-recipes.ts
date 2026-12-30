@@ -80,17 +80,17 @@ const recipeFields = {
   description: { type: 'string', description: 'Descrição curta (opcional)' },
   servings: { type: 'integer', description: 'Porções (1 a 100)' },
   total_minutes: { type: 'integer', description: 'Tempo total em minutos' },
-  difficulty: { type: 'string', enum: difficultyList },
+  difficulty: { type: 'string', enum: difficultyList, description: 'Dificuldade' },
   protein: { type: 'string', enum: proteinList, description: 'Proteína principal' },
-  meal_type: { type: 'string', enum: mealList },
+  meal_type: { type: 'string', enum: mealList, description: 'Tipo de refeição' },
   cuisine: { type: 'string', description: 'Culinária (ex.: "Brasileira", "Chinesa")' },
   main_ingredients: { type: 'array', items: { type: 'string' }, description: '1 a 5 ingredientes que definem o prato, minúsculas' },
   tags: { type: 'array', items: { type: 'string' }, description: 'Rótulos curtos (ex.: "Rápida", "Air fryer")' },
-  equipment: { type: 'array', items: { type: 'string' } },
+  equipment: { type: 'array', items: { type: 'string' }, description: 'Equipamentos usados (ex.: "Air fryer", "Panela de pressão")' },
   rating: { type: 'integer', minimum: 1, maximum: 5, description: 'Nota de 1 a 5 (só se o usuário disser)' },
   notes: { type: 'string', description: 'Anotações pessoais' },
   source_url: { type: 'string', description: 'Link de origem (opcional)' },
-  ingredients: { type: 'array', items: ingredientSchema },
+  ingredients: { type: 'array', items: ingredientSchema, description: 'Ingredientes, um por item' },
   steps: { type: 'array', items: { type: 'string' }, description: 'Modo de preparo, um passo por item, sem numeração' },
 }
 
@@ -104,15 +104,15 @@ export const RECIPE_TOOL_DEFINITIONS = [
         type: 'object',
         properties: {
           query: { type: 'string', description: 'Texto livre (ex.: "abobrinha", "risoto")' },
-          protein: { type: 'string', enum: proteinList },
+          protein: { type: 'string', enum: proteinList, description: 'Proteína principal' },
           main_ingredients: { type: 'array', items: { type: 'string' }, description: 'Todos precisam estar na receita' },
-          meal_type: { type: 'string', enum: mealList },
-          max_minutes: { type: 'integer' },
-          min_rating: { type: 'integer', minimum: 1, maximum: 5 },
-          tags: { type: 'array', items: { type: 'string' } },
+          meal_type: { type: 'string', enum: mealList, description: 'Tipo de refeição' },
+          max_minutes: { type: 'integer', description: 'Tempo total máximo, em minutos' },
+          min_rating: { type: 'integer', minimum: 1, maximum: 5, description: 'Nota mínima, de 1 a 5' },
+          tags: { type: 'array', items: { type: 'string' }, description: 'Tags da receita' },
           never_cooked: { type: 'boolean', description: 'true = só as que ainda não foram feitas' },
-          sort: { type: 'string', enum: ['relevance', 'rating', 'recent', 'most_cooked', 'quickest'] },
-          limit: { type: 'integer', minimum: 1, maximum: 25 },
+          sort: { type: 'string', enum: ['relevance', 'rating', 'recent', 'most_cooked', 'quickest'], description: 'relevance = relevância, rating = nota, recent = mais recentes, most_cooked = mais feitas, quickest = mais rápidas' },
+          limit: { type: 'integer', minimum: 1, maximum: 25, description: 'Máximo de resultados, até 25' },
         },
         required: [],
       },
@@ -123,7 +123,7 @@ export const RECIPE_TOOL_DEFINITIONS = [
     function: {
       name: 'get_recipe',
       description: 'Receita completa (ingredientes, preparo, nota, anotações, histórico). servings recalcula as quantidades.',
-      parameters: { type: 'object', properties: { ...recipeRef, servings: { type: 'integer', minimum: 1, maximum: 100 } }, required: [] },
+      parameters: { type: 'object', properties: { ...recipeRef, servings: { type: 'integer', minimum: 1, maximum: 100, description: 'Porções desejadas: recalcula as quantidades' } }, required: [] },
     },
   },
   {
@@ -131,7 +131,7 @@ export const RECIPE_TOOL_DEFINITIONS = [
     function: {
       name: 'propose_save_recipe',
       description: 'Propõe salvar uma receita nova no livro de receitas (Casa › Cozinha). Catalogação que faltar (proteína, tipo, ingredientes principais, tags) o Domus completa. Retorna um resumo pro usuário confirmar antes de gravar.',
-      parameters: { type: 'object', properties: { title: { type: 'string' }, ...recipeFields }, required: ['title', 'ingredients'] },
+      parameters: { type: 'object', properties: { title: { type: 'string', description: 'Nome da receita' }, ...recipeFields }, required: ['title', 'ingredients'] },
     },
   },
   {
@@ -139,7 +139,7 @@ export const RECIPE_TOOL_DEFINITIONS = [
     function: {
       name: 'propose_update_recipe',
       description: 'Propõe editar uma receita: nota, anotações, tags, catalogação, porções, tempo; ingredients/steps substituem a lista inteira; new_title renomeia. Retorna um resumo pro usuário confirmar antes de gravar.',
-      parameters: { type: 'object', properties: { ...recipeRef, new_title: { type: 'string' }, ...recipeFields }, required: [] },
+      parameters: { type: 'object', properties: { ...recipeRef, new_title: { type: 'string', description: 'Nome novo da receita' }, ...recipeFields }, required: [] },
     },
   },
   {
@@ -151,7 +151,7 @@ export const RECIPE_TOOL_DEFINITIONS = [
         type: 'object',
         properties: {
           ...recipeRef,
-          rating: { type: 'integer', minimum: 1, maximum: 5 },
+          rating: { type: 'integer', minimum: 1, maximum: 5, description: 'Nota de 1 a 5 (só se o usuário disser)' },
           date: { type: 'string', description: 'YYYY-MM-DD (padrão: hoje)' },
         },
         required: [],

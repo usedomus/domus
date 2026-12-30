@@ -47,7 +47,7 @@ export const MEMORY_TOOL_DEFINITIONS = [
     type: 'function',
     function: {
       name: 'forget_memory',
-      description: 'Apaga uma memória guardada. Informe um trecho do texto dela (como aparece em MEMÓRIAS). Se o trecho bater com mais de uma, devolve as opções pra escolher.',
+      description: 'Apaga uma memória guardada. Informe um trecho do texto dela (como aparece na lista de memórias guardadas). Se o trecho bater com mais de uma, devolve as opções pra escolher.',
       parameters: {
         type: 'object',
         properties: {

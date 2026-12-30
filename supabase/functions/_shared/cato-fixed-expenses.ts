@@ -63,17 +63,18 @@ export const FIXED_EXPENSE_TOOL_DEFINITIONS = [
         properties: {
           items: {
             type: 'array',
+            description: 'Itens a classificar (1 a 100).',
             items: {
               type: 'object',
               properties: {
-                source: { type: 'string', enum: [...SOURCES] },
+                source: { type: 'string', enum: [...SOURCES], description: 'Origem do candidato, igual à de get_fixed_expenses; manual = item não detectado' },
                 source_ref: { type: 'string', description: 'Referência do candidato (de get_fixed_expenses). Vazio para item manual novo.' },
-                status: { type: 'string', enum: [...STATUSES] },
-                label: { type: 'string' },
-                kind: { type: 'string', enum: ['fixed', 'term'] },
+                status: { type: 'string', enum: [...STATUSES], description: 'confirmed = entra no total, dismissed = não é fixo, reset = volta para a confirmar' },
+                label: { type: 'string', description: 'Nome do gasto (obrigatório em item manual)' },
+                kind: { type: 'string', enum: ['fixed', 'term'], description: 'fixed = sem prazo, term = com prazo' },
                 expected_amount: { type: 'number', description: 'Valor mensal em R$.' },
                 ends_on: { type: 'string', description: 'YYYY-MM do último pagamento (itens com prazo).' },
-                notes: { type: 'string' },
+                notes: { type: 'string', description: 'Observações (opcional)' },
               },
               required: ['source', 'status'],
             },
