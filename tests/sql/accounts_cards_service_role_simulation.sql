@@ -1,5 +1,5 @@
 -- =============================================================================
--- Simulação de criar conta e cartão pelo Cato/MCP
+-- Simulação de criar, editar e arquivar conta e cartão pelo Cato/MCP
 -- (20261230120000_accounts_cards_service_role)
 -- =============================================================================
 -- upsert_account e create_credit_card_complete: service_role e dono passam;
@@ -64,6 +64,18 @@ begin
   perform pg_temp.check('cartão: uma fatura com o valor atual', v_inv.n = 1 and v_inv.total = 80, v_inv::text);
   perform pg_temp.check('cartão: principal novo tira o antigo', (select array_agg(id) = array[v_d] from public.credit_cards where workspace_id = pg_temp.ctx('ws') and is_main));
   perform pg_temp.check('cartão: finais e fechamento dinâmico', (select last_4_digits = array['1234', '0007'] and is_closing_date_dynamic and closing_days_buffer = 7 from public.credit_cards where id = v_d));
+
+  -- Editar e arquivar (update_account / update_credit_card).
+  perform public.upsert_account(v_b, 'B2', 'checking', 30, 0, true, false, null, null, pg_temp.ctx('ws'));
+  select a.name, t.type, t.amount, (select count(*) from public.transactions where account_id = v_b) as n into v_tx
+    from public.accounts a join public.transactions t on t.id = a.initial_balance_transaction_id where a.id = v_b;
+  perform pg_temp.check('editar conta: saldo inicial troca de sinal sem duplicar', v_tx.name = 'B2' and v_tx.type = 'income' and v_tx.amount = 30 and v_tx.n = 1, v_tx::text);
+  update public.accounts set archived = true, archived_at = now() where id = v_b;
+  perform pg_temp.check('arquivar conta: lançamentos ficam', (select archived from public.accounts where id = v_b) and exists (select 1 from public.transactions where account_id = v_b));
+  update public.credit_cards set due_day = 15, adjust_due_date_to_business_day = false, last_4_digits = null, limit_amount = 1, default_payment_account_id = v_a where id = v_c;
+  perform pg_temp.check('editar cartão: vencimento recalcula a fatura aberta', (select extract(day from due_date) = 15 from public.invoices where credit_card_id = v_c));
+  update public.credit_cards set archived = true, archived_at = now() where id = v_c;
+  perform pg_temp.check('arquivar cartão: fatura fica', (select count(*) = 1 from public.invoices where credit_card_id = v_c));
 end $$;
 reset role;
 

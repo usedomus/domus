@@ -6,6 +6,8 @@
 // - Criar conta e cartão de crédito: mesmas RPCs das telas (upsert_account e
 //   create_credit_card_complete), liberadas pro service_role na migration
 //   20261230120000_accounts_cards_service_role.
+// - Editar, arquivar e desarquivar: update direto, como nas telas; só o saldo
+//   inicial passa pela upsert_account (é uma transação, não uma coluna).
 //
 // Roda como service_role: todo acesso filtra por workspace_id.
 // Formatação igual à de src/utils/bankDetails.ts (bankDetailsText).
@@ -22,8 +24,15 @@ export const ACCOUNTS_PROMPT = `
     propose_create_account ou propose_create_credit_card. Nunca crie por conta
     própria porque um lançamento citou conta/cartão que não existe. Limite, dia
     de vencimento e fechamento do cartão: pergunte o que faltar, NUNCA invente.
-    Cartão de benefício (VR/VA) só pela tela de Cartões.
+    Criar cartão de benefício (VR/VA) é só pela tela de Cartões.
+
+    EDITAR, ARQUIVAR OU DESARQUIVAR CONTA OU CARTÃO → propose_update_account ou
+    propose_update_credit_card, mandando só o que muda (arquivar: archived=true;
+    desarquivar: archived=false). Apagar de vez é só pela tela: ofereça arquivar.
 `
+
+// As mesmas bandeiras da tela de Cartões.
+const BRANDS = ['Visa', 'Mastercard', 'Elo', 'American Express', 'Hipercard']
 
 export const ACCOUNT_TOOL_DEFINITIONS = [
   {
@@ -51,8 +60,8 @@ export const ACCOUNT_TOOL_DEFINITIONS = [
           name: { type: 'string', description: 'Nome da conta, diferente das que já existem.' },
           type: { type: 'string', enum: ['checking', 'investment', 'cash'], description: 'checking = corrente (também poupança e conta de pagamento), investment = investimento, cash = dinheiro.' },
           initial_balance: { type: 'number', description: 'Saldo de hoje; negativo se a conta está no vermelho. Padrão: 0.' },
-          overdraft_limit: { type: 'number', description: 'Limite do cheque especial. Padrão: 0.' },
-          institution_name: { type: 'string', description: 'Banco/instituição (define o logo), ex.: "Itaú".' },
+          overdraft_limit: { type: 'number', description: 'Limite do cheque especial (só conta corrente). Padrão: 0.' },
+          institution_name: { type: 'string', description: 'Banco/instituição (define o logo; não vale pra dinheiro), ex.: "Itaú".' },
           is_default: { type: 'boolean', description: 'Torna esta a conta principal, no lugar da atual. Padrão: false.' },
           exclude_from_totals: { type: 'boolean', description: 'Deixa o saldo fora dos totais. Padrão: false.' },
           additional_info: { type: 'string', description: 'Observação livre.' },
@@ -75,7 +84,7 @@ export const ACCOUNT_TOOL_DEFINITIONS = [
           closing_day: { type: 'integer', minimum: 1, maximum: 31, description: 'Dia fixo do fechamento da fatura.' },
           closing_days_before_due: { type: 'integer', minimum: 1, maximum: 30, description: 'Fechamento dinâmico: quantos dias antes do vencimento a fatura fecha.' },
           payment_account_name: { type: 'string', description: 'Conta que paga a fatura (nome exato); o cartão usa o banco dela.' },
-          brand: { type: 'string', enum: ['Visa', 'Mastercard', 'Elo', 'American Express', 'Hipercard'] },
+          brand: { type: 'string', enum: BRANDS },
           last_4_digits: { type: 'array', items: { type: 'string' }, description: 'Finais do cartão, 4 dígitos cada (físico, virtual...). NUNCA o número completo.' },
           current_invoice_amount: { type: 'number', description: 'Quanto já tem na fatura atual, ainda sem lançar no Domus. Padrão: 0.' },
           adjust_due_date_to_business_day: { type: 'boolean', description: 'Ajusta o vencimento pra dia útil. Padrão: true.' },
@@ -83,6 +92,57 @@ export const ACCOUNT_TOOL_DEFINITIONS = [
           color: { type: 'string', description: 'Cor hex, ex.: "#8a05be".' },
         },
         required: ['name', 'limit_amount', 'due_day'],
+      },
+    },
+  },
+  {
+    type: 'function',
+    function: {
+      name: 'propose_update_account',
+      description: 'Propõe editar, arquivar (archived=true) ou desarquivar (archived=false) uma conta. Mande só o que muda. Arquivada, a conta some das listas e de novos lançamentos, mas o histórico fica. Retorna um resumo pro usuário confirmar antes de gravar.',
+      parameters: {
+        type: 'object',
+        properties: {
+          account_name: { type: 'string', description: 'Nome atual da conta.' },
+          new_name: { type: 'string', description: 'Novo nome, diferente das que já existem.' },
+          type: { type: 'string', enum: ['checking', 'investment', 'cash'], description: 'checking = corrente, investment = investimento, cash = dinheiro.' },
+          initial_balance: { type: 'number', description: 'Saldo inicial (de quando a conta foi cadastrada), NÃO o saldo de hoje: mudar aqui muda todos os saldos desde então.' },
+          overdraft_limit: { type: 'number', description: 'Limite do cheque especial (só conta corrente).' },
+          institution_name: { type: 'string', description: 'Banco/instituição (define o logo; não vale pra dinheiro). Vazio ("") remove.' },
+          is_default: { type: 'boolean', description: 'true torna esta a conta principal, no lugar da atual.' },
+          exclude_from_totals: { type: 'boolean', description: 'true deixa o saldo fora dos totais.' },
+          additional_info: { type: 'string', description: 'Observação livre. Vazio ("") remove.' },
+          archived: { type: 'boolean', description: 'true arquiva, false desarquiva.' },
+        },
+        required: ['account_name'],
+      },
+    },
+  },
+  {
+    type: 'function',
+    function: {
+      name: 'propose_update_credit_card',
+      description: 'Propõe editar, arquivar (archived=true) ou desarquivar (archived=false) um cartão, de crédito ou de benefício (VR/VA). Mande só o que muda. Mudar o vencimento recalcula as faturas ainda não pagas. Arquivado, o cartão some das listas e de novas despesas, mas faturas e lançamentos ficam. Retorna um resumo pro usuário confirmar antes de gravar.',
+      parameters: {
+        type: 'object',
+        properties: {
+          card_name: { type: 'string', description: 'Nome atual do cartão.' },
+          new_name: { type: 'string', description: 'Novo nome, diferente dos que já existem.' },
+          limit_amount: { type: 'number', description: 'Limite total (só cartão de crédito).' },
+          due_day: { type: 'integer', minimum: 1, maximum: 31, description: 'Dia do vencimento da fatura (só cartão de crédito).' },
+          closing_day: { type: 'integer', minimum: 1, maximum: 31, description: 'Passa a fechar neste dia fixo (só cartão de crédito).' },
+          closing_days_before_due: { type: 'integer', minimum: 1, maximum: 30, description: 'Passa a fechar tantos dias antes do vencimento. Não use junto com closing_day.' },
+          payment_account_name: { type: 'string', description: 'Conta que paga a fatura (só cartão de crédito); o cartão passa a usar o banco dela. Vazio ("") remove.' },
+          brand: { type: 'string', enum: BRANDS },
+          last_4_digits: { type: 'array', items: { type: 'string' }, description: 'Lista COMPLETA de finais, 4 dígitos cada: substitui a atual; [] remove todos. NUNCA o número completo.' },
+          adjust_due_date_to_business_day: { type: 'boolean', description: 'Ajusta o vencimento pra dia útil.' },
+          is_main: { type: 'boolean', description: 'true torna este o cartão principal, no lugar do atual.' },
+          benefit_amount: { type: 'number', description: 'Crédito mensal (só cartão de benefício).' },
+          benefit_day: { type: 'integer', minimum: 1, maximum: 31, description: 'Dia do crédito mensal (só cartão de benefício).' },
+          benefit_adjust_to_business_day: { type: 'boolean', description: 'Adianta o crédito pro dia útil anterior (só cartão de benefício).' },
+          archived: { type: 'boolean', description: 'true arquiva, false desarquiva.' },
+        },
+        required: ['card_name'],
       },
     },
   },
@@ -138,6 +198,33 @@ function pickByName<T extends Named>(rows: T[], name: string, what: string): T |
   return { error: `Nenhuma ${what} parecida com "${name}". Opções: ${rows.map((r) => r.name).join(', ') || 'nenhuma'}.` }
 }
 
+// Regras do formulário de Contas (src/views/Financial/Accounts.vue): conta em
+// dinheiro usa sempre esta instituição; cheque especial só na corrente.
+const CASH_INSTITUTION_ID = 'b3a76cf0-a62b-4ce9-8d18-7d74dd06cd2d'
+function accountTypeError(type: string, args: any): { error: string } | null {
+  if (type === 'cash' && cleanText(args.institution_name)) return { error: 'Conta em dinheiro não tem instituição.' }
+  if (type !== 'checking' && args.overdraft_limit) return { error: 'Cheque especial só existe em conta corrente.' }
+  return null
+}
+
+// Campos que o formulário de Cartões mostra só pra um dos tipos.
+const CREDIT_ONLY = ['limit_amount', 'payment_account_name', 'due_day', 'closing_day', 'closing_days_before_due', 'adjust_due_date_to_business_day']
+const BENEFIT_ONLY = ['benefit_amount', 'benefit_day', 'benefit_adjust_to_business_day']
+const brandError = (brand: unknown) => (brand == null || BRANDS.includes(brand as string) ? null : { error: `brand precisa ser uma destas: ${BRANDS.join(', ')}.` })
+
+const yesNo = (v: boolean) => (v ? 'Sim' : 'Não')
+const uniqueDigits = (v: unknown): string[] => [...new Set<string>([v ?? []].flat().map(String))]
+
+// Colunas que a edição pode gravar. O payload volta do cliente na confirmação:
+// nada fora daqui (workspace_id, card_type...) passa.
+const ACCOUNT_COLUMNS = ['name', 'type', 'overdraft_limit', 'institution_id', 'is_default', 'exclude_from_totals', 'additional_info', 'archived']
+const CARD_COLUMNS = [
+  'name', 'limit_amount', 'due_day', 'closing_day', 'is_closing_date_dynamic', 'closing_days_buffer', 'default_payment_account_id', 'brand',
+  'last_4_digits', 'adjust_due_date_to_business_day', 'is_main', 'benefit_amount', 'benefit_day', 'benefit_adjust_to_business_day', 'archived',
+]
+
+type Change = { label: string; value: string }
+
 export function buildAccountExecutors(supabase: any, workspaceId: string): Record<string, (args: any) => Promise<any>> {
   const activeRows = async (table: 'accounts' | 'credit_cards'): Promise<Named[]> => {
     const { data, error } = await supabase.from(table).select('id, name').eq('workspace_id', workspaceId).eq('archived', false).order('name')
@@ -145,7 +232,135 @@ export function buildAccountExecutors(supabase: any, workspaceId: string): Recor
     return data ?? []
   }
 
+  const findInstitution = async (name: string): Promise<Named | { error: string }> => {
+    const { data, error } = await supabase.from('institutions').select('id, name').or(`workspace_id.is.null,workspace_id.eq.${workspaceId}`).order('name')
+    if (error) return { error: `Não consegui ler as instituições: ${error.message}` }
+    return pickByName(((data ?? []) as Named[]).filter((i) => i.id !== CASH_INSTITUTION_ID), name, 'instituição')
+  }
+
+  // Item a editar: entre os ativos ou, pra desarquivar, entre os arquivados.
+  // Também valida o nome com que ele vai ficar.
+  const findTarget = async (table: 'accounts' | 'credit_cards', what: string, currentName: unknown, args: any): Promise<any> => {
+    const wanted = cleanText(currentName)
+    if (!wanted) return { error: `Informe o nome d${what === 'conta' ? 'a conta' : 'o cartão'}.` }
+    if (args.new_name != null && !cleanText(args.new_name)) return { error: 'new_name não pode ser vazio.' }
+    const { data, error } = await supabase.from(table).select('*').eq('workspace_id', workspaceId).order('name')
+    if (error) return { error: `Não consegui ler: ${error.message}` }
+    const rows = (data ?? []) as (Named & { archived: boolean })[]
+    const fromArchived = args.archived === false
+    const target = pickByName(rows.filter((r) => r.archived === fromArchived), wanted, what)
+    if ('error' in target) {
+      const other = pickByName(rows.filter((r) => r.archived !== fromArchived), wanted, what)
+      if (!('error' in other)) return { error: fromArchived ? `"${other.name}" não está arquivad${what === 'conta' ? 'a' : 'o'}.` : `"${other.name}" está arquivad${what === 'conta' ? 'a' : 'o'}: desarquive antes com archived=false.` }
+      return target
+    }
+    const finalName = cleanText(args.new_name) || target.name
+    if ((args.new_name != null || fromArchived) && rows.some((r) => !r.archived && r.id !== target.id && normalize(r.name) === normalize(finalName))) {
+      return { error: `Já existe ${what === 'conta' ? 'uma conta' : 'um cartão'} "${finalName}".` }
+    }
+    return target
+  }
+
+  const badBoolean = (args: any, keys: string[]) => keys.find((k) => args[k] != null && typeof args[k] !== 'boolean')
+
   return {
+    propose_update_account: async (args: any = {}) => {
+      const bad = badBoolean(args, ['is_default', 'exclude_from_totals', 'archived'])
+      if (bad) return { error: `${bad} precisa ser true ou false.` }
+      if (args.type != null && !Object.hasOwn(TYPE_LABELS, args.type)) return { error: 'type precisa ser checking, investment ou cash.' }
+      if (args.initial_balance != null && !isAmount(args.initial_balance, true)) return { error: 'initial_balance precisa ser um número.' }
+      if (args.overdraft_limit != null && !isAmount(args.overdraft_limit)) return { error: 'overdraft_limit precisa ser um número maior ou igual a zero.' }
+      const target = await findTarget('accounts', 'conta', args.account_name, args)
+      if ('error' in target) return target
+      const type = args.type ?? target.type
+      const typeError = accountTypeError(type, args)
+      if (typeError) return typeError
+
+      const changes: Record<string, unknown> = {}
+      const items: Change[] = []
+      const set = (column: string, value: unknown, label: string, shown: string) => { changes[column] = value; items.push({ label, value: shown }) }
+      if (args.new_name != null) set('name', cleanText(args.new_name), 'Nome', cleanText(args.new_name))
+      if (args.type != null) set('type', args.type, 'Tipo', TYPE_LABELS[args.type])
+      if (args.type === 'cash') changes.institution_id = CASH_INSTITUTION_ID
+      if (args.initial_balance != null) items.push({ label: 'Saldo inicial', value: brl(args.initial_balance) })
+      if (args.overdraft_limit != null) set('overdraft_limit', args.overdraft_limit, 'Cheque especial', brl(args.overdraft_limit))
+      if (args.institution_name != null && type !== 'cash') {
+        const name = cleanText(args.institution_name)
+        const institution = name ? await findInstitution(name) : null
+        if (institution && 'error' in institution) return institution
+        set('institution_id', institution?.id ?? null, 'Instituição', institution?.name ?? 'Nenhuma')
+      }
+      if (args.is_default != null) set('is_default', args.is_default, 'Principal', yesNo(args.is_default))
+      if (args.exclude_from_totals != null) set('exclude_from_totals', args.exclude_from_totals, 'Fora dos totais', yesNo(args.exclude_from_totals))
+      if (args.additional_info != null) set('additional_info', cleanText(args.additional_info) || null, 'Observação', cleanText(args.additional_info) || 'Nenhuma')
+      if (args.archived != null) set('archived', args.archived, 'Arquivada', yesNo(args.archived))
+      if (!items.length) return { error: 'Nada pra mudar: informe ao menos um campo.' }
+
+      return {
+        requires_confirmation: true,
+        action: 'update_account',
+        summary: `Editar a conta "${target.name}": ${items.map((i) => `${i.label}: ${i.value}`).join('; ')}.`,
+        payload: { account_id: target.id, name: target.name, changes, initial_balance: args.initial_balance ?? null },
+        card: { title: `Editar conta: ${target.name}`, items },
+      }
+    },
+
+    propose_update_credit_card: async (args: any = {}) => {
+      const bad = badBoolean(args, ['adjust_due_date_to_business_day', 'benefit_adjust_to_business_day', 'is_main', 'archived'])
+      if (bad) return { error: `${bad} precisa ser true ou false.` }
+      for (const key of ['limit_amount', 'benefit_amount']) if (args[key] != null && !isAmount(args[key])) return { error: `${key} precisa ser um número maior ou igual a zero.` }
+      for (const key of ['due_day', 'closing_day', 'benefit_day']) if (args[key] != null && !isDay(args[key])) return { error: `${key} precisa ser um dia de 1 a 31.` }
+      if (args.closing_day != null && args.closing_days_before_due != null) return { error: 'Informe o fechamento de um jeito só: closing_day ou closing_days_before_due.' }
+      if (args.closing_days_before_due != null && !isDay(args.closing_days_before_due, 30)) return { error: 'closing_days_before_due precisa ser de 1 a 30.' }
+      const digits = uniqueDigits(args.last_4_digits)
+      if (digits.some((d) => !/^\d{4}$/.test(d))) return { error: 'last_4_digits aceita só os 4 últimos dígitos de cada cartão.' }
+      const badBrand = brandError(args.brand)
+      if (badBrand) return badBrand
+      const target = await findTarget('credit_cards', 'cartão', args.card_name, args)
+      if ('error' in target) return target
+      const benefit = target.card_type === 'benefit'
+      const wrong = (benefit ? CREDIT_ONLY : BENEFIT_ONLY).find((k) => args[k] != null)
+      if (wrong) return { error: `${wrong} não vale pra cartão de ${benefit ? 'benefício' : 'crédito'}.` }
+
+      const changes: Record<string, unknown> = {}
+      const items: Change[] = []
+      const set = (column: string, value: unknown, label: string, shown: string) => { changes[column] = value; items.push({ label, value: shown }) }
+      if (args.new_name != null) set('name', cleanText(args.new_name), 'Nome', cleanText(args.new_name))
+      if (args.limit_amount != null) set('limit_amount', args.limit_amount, 'Limite', brl(args.limit_amount))
+      if (args.closing_day != null) {
+        set('closing_day', args.closing_day, 'Fechamento', `dia ${args.closing_day}`)
+        changes.is_closing_date_dynamic = false
+      }
+      if (args.closing_days_before_due != null) {
+        set('closing_days_buffer', args.closing_days_before_due, 'Fechamento', `${args.closing_days_before_due} dia(s) antes do vencimento`)
+        changes.is_closing_date_dynamic = true
+      }
+      if (args.due_day != null) set('due_day', args.due_day, 'Vencimento', `dia ${args.due_day}`)
+      if (args.payment_account_name != null) {
+        const name = cleanText(args.payment_account_name)
+        const account = name ? pickByName(await activeRows('accounts'), name, 'conta') : null
+        if (account && 'error' in account) return account
+        set('default_payment_account_id', account?.id ?? null, 'Conta de pagamento', account?.name ?? 'Nenhuma')
+      }
+      if (args.brand != null) set('brand', args.brand, 'Bandeira', args.brand)
+      if (args.last_4_digits != null) set('last_4_digits', digits.length ? digits : null, 'Final', digits.join(', ') || 'Nenhum')
+      if (args.adjust_due_date_to_business_day != null) set('adjust_due_date_to_business_day', args.adjust_due_date_to_business_day, 'Vencimento em dia útil', yesNo(args.adjust_due_date_to_business_day))
+      if (args.is_main != null) set('is_main', args.is_main, 'Principal', yesNo(args.is_main))
+      if (args.benefit_amount != null) set('benefit_amount', args.benefit_amount, 'Crédito mensal', brl(args.benefit_amount))
+      if (args.benefit_day != null) set('benefit_day', args.benefit_day, 'Dia do crédito', `dia ${args.benefit_day}`)
+      if (args.benefit_adjust_to_business_day != null) set('benefit_adjust_to_business_day', args.benefit_adjust_to_business_day, 'Adiantar crédito pra dia útil', yesNo(args.benefit_adjust_to_business_day))
+      if (args.archived != null) set('archived', args.archived, 'Arquivado', yesNo(args.archived))
+      if (!items.length) return { error: 'Nada pra mudar: informe ao menos um campo.' }
+
+      return {
+        requires_confirmation: true,
+        action: 'update_credit_card',
+        summary: `Editar o cartão "${target.name}": ${items.map((i) => `${i.label}: ${i.value}`).join('; ')}.`,
+        payload: { card_id: target.id, name: target.name, changes },
+        card: { title: `Editar cartão: ${target.name}`, items },
+      }
+    },
+
     propose_create_account: async (args: any = {}) => {
       const name = cleanText(args.name)
       if (!name) return { error: 'Informe o nome da conta.' }
@@ -155,15 +370,16 @@ export function buildAccountExecutors(supabase: any, workspaceId: string): Recor
       const overdraft = args.overdraft_limit ?? 0
       if (!isAmount(overdraft)) return { error: 'overdraft_limit precisa ser um número maior ou igual a zero.' }
 
+      const typeError = accountTypeError(args.type, args)
+      if (typeError) return typeError
+
       // As outras ferramentas acham a conta pelo nome: repetido vira ambíguo.
       if ((await activeRows('accounts')).some((a) => normalize(a.name) === normalize(name))) return { error: `Já existe uma conta "${name}".` }
 
       let institution: Named | null = null
       const institutionName = cleanText(args.institution_name)
       if (institutionName) {
-        const { data, error } = await supabase.from('institutions').select('id, name').or(`workspace_id.is.null,workspace_id.eq.${workspaceId}`).order('name')
-        if (error) return { error: `Não consegui ler as instituições: ${error.message}` }
-        const picked = pickByName((data ?? []) as Named[], institutionName, 'instituição')
+        const picked = await findInstitution(institutionName)
         if ('error' in picked) return picked
         institution = picked
       }
@@ -184,7 +400,7 @@ export function buildAccountExecutors(supabase: any, workspaceId: string): Recor
         payload: {
           name, type: args.type, initial_balance: initial, overdraft_limit: overdraft,
           is_default: args.is_default === true, exclude_from_totals: args.exclude_from_totals === true,
-          institution_id: institution?.id ?? null, additional_info: cleanText(args.additional_info) || null,
+          institution_id: args.type === 'cash' ? CASH_INSTITUTION_ID : institution?.id ?? null, additional_info: cleanText(args.additional_info) || null,
         },
         card: { title: 'Nova conta', items },
       }
@@ -201,8 +417,10 @@ export function buildAccountExecutors(supabase: any, workspaceId: string): Recor
       if (!dynamic && !isDay(args.closing_day)) return { error: 'closing_day precisa ser um dia de 1 a 31.' }
       const invoiceAmount = args.current_invoice_amount ?? 0
       if (!isAmount(invoiceAmount)) return { error: 'current_invoice_amount precisa ser um número maior ou igual a zero.' }
-      const digits: string[] = [...new Set<string>([args.last_4_digits ?? []].flat().map(String))]
+      const digits = uniqueDigits(args.last_4_digits)
       if (digits.some((d) => !/^\d{4}$/.test(d))) return { error: 'last_4_digits aceita só os 4 últimos dígitos de cada cartão.' }
+      const badBrand = brandError(args.brand)
+      if (badBrand) return badBrand
       if (args.color && !/^#[0-9a-f]{6}$/i.test(args.color)) return { error: 'color precisa ser hex, ex.: "#8a05be".' }
 
       if ((await activeRows('credit_cards')).some((c) => normalize(c.name) === normalize(name))) return { error: `Já existe um cartão "${name}".` }
@@ -305,12 +523,76 @@ export function buildAccountExecutors(supabase: any, workspaceId: string): Recor
 // ─── Gravação ───────────────────────────────────────────────────────────────
 
 export function buildAccountCommitHandlers(supabase: any, workspaceId: string): Record<string, (payload: any) => Promise<string>> {
+  const assertInstitution = async (id: string | null | undefined) => {
+    if (!id) return
+    const { data: inst } = await supabase.from('institutions').select('id, workspace_id').eq('id', id).maybeSingle()
+    if (!inst || (inst.workspace_id && inst.workspace_id !== workspaceId)) throw new Error('Instituição não encontrada.')
+  }
+
+  // Banco do cartão = banco da conta de pagamento.
+  const paymentInstitution = async (accountId: string | null | undefined): Promise<string | null> => {
+    if (!accountId) return null
+    const { data: acc } = await supabase.from('accounts').select('id, institution_id').eq('id', accountId).eq('workspace_id', workspaceId).maybeSingle()
+    if (!acc) throw new Error('Conta de pagamento não encontrada.')
+    return acc.institution_id ?? null
+  }
+
+  const pickColumns = (changes: any, allowed: string[]): Record<string, any> => {
+    const patch: Record<string, any> = Object.fromEntries(Object.entries(changes ?? {}).filter(([k]) => allowed.includes(k)))
+    if ('archived' in patch) patch.archived_at = patch.archived ? new Date().toISOString() : null
+    return patch
+  }
+
+  const readOwned = async (table: 'accounts' | 'credit_cards', id: string, missing: string) => {
+    const { data, error } = await supabase.from(table).select('*').eq('id', id).eq('workspace_id', workspaceId).maybeSingle()
+    if (error) throw new Error(error.message)
+    if (!data) throw new Error(missing)
+    return data
+  }
+
+  const savePatch = async (table: 'accounts' | 'credit_cards', id: string, patch: Record<string, any>) => {
+    if (!Object.keys(patch).length) return
+    const { error } = await supabase.from(table).update(patch).eq('id', id).eq('workspace_id', workspaceId)
+    if (error) throw new Error(error.message)
+  }
+
   return {
-    create_account: async (payload: any) => {
-      if (payload.institution_id) {
-        const { data: inst } = await supabase.from('institutions').select('id, workspace_id').eq('id', payload.institution_id).maybeSingle()
-        if (!inst || (inst.workspace_id && inst.workspace_id !== workspaceId)) throw new Error('Instituição não encontrada.')
+    update_account: async (payload: any) => {
+      const patch = pickColumns(payload.changes, ACCOUNT_COLUMNS)
+      const current = await readOwned('accounts', payload.account_id, 'Conta não encontrada.')
+      await assertInstitution(patch.institution_id)
+      const next = { ...current, ...patch }
+      if (payload.initial_balance != null) {
+        const { error } = await supabase.rpc('upsert_account', {
+          p_id: current.id,
+          p_name: next.name,
+          p_type: next.type,
+          p_initial_balance: payload.initial_balance,
+          p_overdraft_limit: next.overdraft_limit ?? 0,
+          p_is_default: next.is_default ?? false,
+          p_exclude_from_totals: next.exclude_from_totals ?? false,
+          p_institution_id: next.institution_id ?? null,
+          p_additional_info: next.additional_info ?? null,
+          p_workspace_id: workspaceId,
+        })
+        if (error) throw new Error(error.message)
       }
+      await savePatch('accounts', current.id, patch)
+      const done = patch.archived === true ? 'arquivada' : patch.archived === false ? 'desarquivada' : 'atualizada'
+      return `Conta "${next.name}" ${done}. https://my.usedomus.app/accounts`
+    },
+
+    update_credit_card: async (payload: any) => {
+      const patch = pickColumns(payload.changes, CARD_COLUMNS)
+      const current = await readOwned('credit_cards', payload.card_id, 'Cartão não encontrado.')
+      if ('default_payment_account_id' in patch) patch.institution_id = await paymentInstitution(patch.default_payment_account_id)
+      await savePatch('credit_cards', current.id, patch)
+      const done = patch.archived === true ? 'arquivado' : patch.archived === false ? 'desarquivado' : 'atualizado'
+      return `Cartão "${patch.name ?? current.name}" ${done}. https://my.usedomus.app/credit-cards`
+    },
+
+    create_account: async (payload: any) => {
+      await assertInstitution(payload.institution_id)
       const { error } = await supabase.rpc('upsert_account', {
         p_id: null, // sempre cria: a RPC também edita
         p_name: payload.name,
@@ -328,12 +610,7 @@ export function buildAccountCommitHandlers(supabase: any, workspaceId: string): 
     },
 
     create_credit_card: async (payload: any) => {
-      let institutionId: string | null = null
-      if (payload.payment_account_id) {
-        const { data: acc } = await supabase.from('accounts').select('id, institution_id').eq('id', payload.payment_account_id).eq('workspace_id', workspaceId).maybeSingle()
-        if (!acc) throw new Error('Conta de pagamento não encontrada.')
-        institutionId = acc.institution_id ?? null
-      }
+      const institutionId = await paymentInstitution(payload.payment_account_id)
       const { data, error } = await supabase.rpc('create_credit_card_complete', {
         p_name: payload.name,
         p_workspace_id: workspaceId,

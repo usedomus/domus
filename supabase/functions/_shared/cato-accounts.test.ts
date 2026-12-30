@@ -107,8 +107,8 @@ Deno.test('create_account: recusa entrada inválida, nome repetido e instituiç�
   const propose = buildAccountExecutors(fake, WS).propose_create_account
   for (const args of [
     {}, { name: '  ', type: 'cash' }, { name: 'X', type: 'poupança' }, { name: 'X', type: 'toString' },
-    { name: 'X', type: 'cash', initial_balance: '10' }, { name: 'X', type: 'cash', overdraft_limit: -1 },
-    { name: 'ITAU', type: 'checking' }, { name: 'X', type: 'cash', institution_name: 'Inexistente' },
+    { name: 'X', type: 'cash', initial_balance: '10' }, { name: 'X', type: 'checking', overdraft_limit: -1 },
+    { name: 'X', type: 'cash', overdraft_limit: 10 }, { name: 'X', type: 'cash', institution_name: 'Itaú' }, { name: 'ITAU', type: 'checking' }, { name: 'X', type: 'checking', institution_name: 'Inexistente' },
   ]) assert('error' in await propose(args), JSON.stringify(args))
   await assertRejects(() => buildAccountCommitHandlers(fake, WS).create_account({ name: 'X', type: 'cash', institution_id: 'i-alheia' }), Error, 'Instituição não encontrada')
   assertEquals(fake.rpcCalls, [])
@@ -141,19 +141,120 @@ Deno.test('create_credit_card: recusa entrada inválida, nome repetido e conta d
     {}, CARD, { ...CARD, closing_day: 1, closing_days_before_due: 7 }, { ...CARD, closing_day: 32 }, { ...CARD, closing_days_before_due: 0 },
     { ...CARD, closing_day: 1, due_day: 0 }, { ...CARD, closing_day: 1, limit_amount: undefined }, { ...CARD, closing_day: 1, name: 'roxinho' },
     { ...CARD, closing_day: 1, last_4_digits: ['4111111111111111'] }, { ...CARD, closing_day: 1, current_invoice_amount: -1 },
-    { ...CARD, closing_day: 1, color: 'roxo' }, { ...CARD, closing_day: 1, payment_account_name: 'Conta alheia' },
+    { ...CARD, closing_day: 1, color: 'roxo' }, { ...CARD, closing_day: 1, brand: 'Banescard' }, { ...CARD, closing_day: 1, payment_account_name: 'Conta alheia' },
   ]) assert('error' in await propose(args), JSON.stringify(args))
   await assertRejects(() => buildAccountCommitHandlers(fake, WS).create_credit_card({ ...CARD, closing_day: 1, payment_account_id: 'alheia' }), Error, 'Conta de pagamento não encontrada')
   assertEquals(fake.rpcCalls, [])
 })
 
-Deno.test('MCP: criar conta e cartão são escrita não destrutiva e ficam fora do Visualizador', () => {
+// ─── Editar e arquivar ──────────────────────────────────────────────────────
+
+const editSeed = () => {
+  const s: any = createSeed()
+  Object.assign(s.accounts[0], { type: 'checking', overdraft_limit: null, is_default: true, exclude_from_totals: false, additional_info: 'obs' })
+  s.accounts.push({ id: 'velha', workspace_id: WS, name: 'Velha', archived: true, archived_at: '2026-01-01' }, { id: 'velha-itau', workspace_id: WS, name: 'Itau', archived: true })
+  Object.assign(s.credit_cards[0], { card_type: 'standard', limit_amount: 100, closing_day: 5, is_closing_date_dynamic: false })
+  s.credit_cards.push({ id: 'vr', workspace_id: WS, name: 'VR', archived: false, card_type: 'benefit' }, { id: 'k-alheio', workspace_id: OTHER, name: 'Alheio', archived: false })
+  return s
+}
+const run = async (fake: any, tool: 'account' | 'credit_card', args: any) => {
+  const r: any = await buildAccountExecutors(fake, WS)[`propose_update_${tool}`](args)
+  assert(!r.error, r.error)
+  assertEquals(r.action, `update_${tool}`)
+  return await buildAccountCommitHandlers(fake, WS)[r.action](r.payload)
+}
+
+Deno.test('update_account: grava só o que mudou, sem passar pela RPC', async () => {
+  const db = editSeed(), fake = makeFakeSupabase(db)
+  assertEquals(await run(fake, 'account', { account_name: 'itau', new_name: 'Itaú PF', institution_name: '', overdraft_limit: 0 }), 'Conta "Itaú PF" atualizada. https://my.usedomus.app/accounts')
+  const update = fake.calls.find((c) => c.op === 'update')!
+  assertEquals([update.filters, update.payload], [{ id: 'itau', workspace_id: WS }, { name: 'Itaú PF', institution_id: null, overdraft_limit: 0 }])
+  assertEquals(fake.rpcCalls, [])
+})
+
+Deno.test('update_account: saldo inicial vai pela RPC e mantém o resto da conta', async () => {
+  const fake = makeFakeSupabase(editSeed())
+  await run(fake, 'account', { account_name: 'Itaú', initial_balance: -20 })
+  assertEquals(fake.rpcCalls, [{ name: 'upsert_account', args: {
+    p_id: 'itau', p_name: 'Itaú', p_type: 'checking', p_initial_balance: -20, p_overdraft_limit: 0, p_is_default: true,
+    p_exclude_from_totals: false, p_institution_id: 'i-itau', p_additional_info: 'obs', p_workspace_id: WS,
+  } }])
+  assert(!fake.calls.some((c) => c.op === 'update'))
+})
+
+Deno.test('conta em dinheiro: instituição fixa, como na tela', async () => {
+  const CASH = 'b3a76cf0-a62b-4ce9-8d18-7d74dd06cd2d'
+  const db = editSeed()
+  db.institutions.push({ id: CASH, name: 'Dinheiro', workspace_id: null })
+  const fake = makeFakeSupabase(db)
+  const r: any = await buildAccountExecutors(fake, WS).propose_create_account({ name: 'Cofre', type: 'cash' })
+  assertEquals(r.payload.institution_id, CASH)
+  assert('error' in await buildAccountExecutors(fake, WS).propose_update_account({ account_name: 'Itaú', institution_name: 'Dinheiro' }))
+  await run(fake, 'account', { account_name: 'Itaú', type: 'cash' })
+  assertEquals([db.accounts[0].type, db.accounts[0].institution_id], ['cash', CASH])
+})
+
+Deno.test('arquivar e desarquivar conta e cartão', async () => {
+  const db = editSeed(), fake = makeFakeSupabase(db)
+  assert((await run(fake, 'account', { account_name: 'Itaú', archived: true })).startsWith('Conta "Itaú" arquivada.'))
+  assertEquals([db.accounts[0].archived, typeof db.accounts[0].archived_at], [true, 'string'])
+  assert((await run(fake, 'account', { account_name: 'Velha', archived: false })).startsWith('Conta "Velha" desarquivada.'))
+  const velha = db.accounts.find((a: any) => a.id === 'velha')
+  assertEquals([velha.archived, velha.archived_at], [false, null])
+  assert((await run(fake, 'credit_card', { card_name: 'Roxinho', archived: true })).startsWith('Cartão "Roxinho" arquivado.'))
+  assert((await run(fake, 'credit_card', { card_name: 'Roxinho', archived: false })).startsWith('Cartão "Roxinho" desarquivado.'))
+  assertEquals([db.credit_cards[0].archived, db.credit_cards[0].archived_at], [false, null])
+})
+
+Deno.test('update_credit_card: fechamento, conta de pagamento (com o banco dela) e finais', async () => {
+  const db = editSeed(), fake = makeFakeSupabase(db)
+  await run(fake, 'credit_card', { card_name: 'roxinho', closing_days_before_due: 7, payment_account_name: 'Itaú', last_4_digits: ['1234', '1234'], limit_amount: 0 })
+  const card = db.credit_cards[0]
+  assertEquals([card.is_closing_date_dynamic, card.closing_days_buffer, card.closing_day, card.default_payment_account_id, card.institution_id, card.last_4_digits, card.limit_amount], [true, 7, 5, 'itau', 'i-itau', ['1234'], 0])
+  await run(fake, 'credit_card', { card_name: 'roxinho', closing_day: 9, payment_account_name: '', last_4_digits: [] })
+  assertEquals([card.is_closing_date_dynamic, card.closing_days_buffer, card.closing_day, card.default_payment_account_id, card.institution_id, card.last_4_digits], [false, 7, 9, null, null, null]) // buffer fica guardado, como na tela
+  await run(fake, 'credit_card', { card_name: 'VR', benefit_amount: 900, benefit_day: 2, benefit_adjust_to_business_day: false })
+  assertEquals([db.credit_cards[1].benefit_amount, db.credit_cards[1].benefit_day, db.credit_cards[1].benefit_adjust_to_business_day], [900, 2, false])
+})
+
+Deno.test('editar conta e cartão: recusa entrada inválida', async () => {
+  const fake = makeFakeSupabase(editSeed())
+  const exec = buildAccountExecutors(fake, WS)
+  for (const args of [
+    {}, { account_name: 'Itaú' }, { account_name: 'Itaú', new_name: ' ' }, { account_name: 'Itaú', new_name: 'itau investimentos' }, { account_name: 'Itaú', type: 'x' },
+    { account_name: 'Itaú', initial_balance: '1' }, { account_name: 'Itaú', overdraft_limit: -1 }, { account_name: 'Itaú', archived: 'sim' },
+    { account_name: 'Itaú', type: 'cash', institution_name: 'Itaú' }, { account_name: 'Itaú', type: 'investment', overdraft_limit: 10 },
+    { account_name: 'Velha', new_name: 'X' }, { account_name: 'Itau', archived: false }, { account_name: 'Conta alheia', archived: true },
+  ]) assert('error' in await exec.propose_update_account(args), JSON.stringify(args))
+  for (const args of [
+    { card_name: 'Roxinho' }, { card_name: 'Roxinho', new_name: 'vr' }, { card_name: 'Roxinho', due_day: 32 }, { card_name: 'Roxinho', closing_day: 1, closing_days_before_due: 3 },
+    { card_name: 'Roxinho', last_4_digits: ['4111111111111111'] }, { card_name: 'Roxinho', brand: 'Banescard' }, { card_name: 'Roxinho', brand: '' }, { card_name: 'VR', due_day: 1 }, { card_name: 'VR', closing_day: 1 }, { card_name: 'VR', adjust_due_date_to_business_day: true }, { card_name: 'Roxinho', benefit_day: 1 },
+    { card_name: 'Roxinho', payment_account_name: 'Velha' }, { card_name: 'VR', limit_amount: 1 }, { card_name: 'Alheio', archived: true },
+  ]) assert('error' in await exec.propose_update_credit_card(args), JSON.stringify(args))
+  assert((await exec.propose_update_account({ account_name: 'Velha', new_name: 'X' })).error.includes('desarquive antes'))
+  assert(!fake.calls.some((c) => c.op === 'update'))
+})
+
+Deno.test('editar conta e cartão: o commit não sai do espaço nem grava coluna fora da lista', async () => {
+  const db = editSeed(), fake = makeFakeSupabase(db)
+  const commit = buildAccountCommitHandlers(fake, WS)
+  await assertRejects(() => commit.update_account({ account_id: 'alheia', changes: { name: 'X' } }), Error, 'Conta não encontrada')
+  await assertRejects(() => commit.update_credit_card({ card_id: 'k-alheio', changes: { name: 'X' } }), Error, 'Cartão não encontrado')
+  await assertRejects(() => commit.update_account({ account_id: 'itau', changes: { institution_id: 'i-alheia' } }), Error, 'Instituição não encontrada')
+  await assertRejects(() => commit.update_credit_card({ card_id: 'k1', changes: { default_payment_account_id: 'alheia' } }), Error, 'Conta de pagamento não encontrada')
+  assert(!fake.calls.some((c) => c.op === 'update'))
+  await commit.update_account({ account_id: 'itau', changes: { name: 'Ok', workspace_id: OTHER, balance: 9 } })
+  await commit.update_credit_card({ card_id: 'k1', changes: { name: 'Ok', workspace_id: OTHER, institution_id: 'i-alheia' } })
+  assertEquals(fake.calls.filter((c) => c.op === 'update').map((c) => c.payload), [{ name: 'Ok' }, { name: 'Ok' }])
+})
+
+Deno.test('MCP: criar e editar conta e cartão são escrita não destrutiva e ficam fora do Visualizador', () => {
   const { tools, routes } = buildMcpTools(ACCOUNT_TOOL_DEFINITIONS)
-  for (const name of ['create_account', 'create_credit_card']) {
+  for (const name of ['create_account', 'create_credit_card', 'update_account', 'update_credit_card']) {
     assertEquals(routes.get(name), { catoName: `propose_${name}`, kind: 'write' })
     const tool = tools.find((t) => t.name === name)!
     assertEquals([tool.annotations.readOnlyHint, tool.annotations.destructiveHint], [false, false])
-    assert(tool.description.startsWith('Criar um') && !tool.description.includes('confirmar antes'), tool.description)
+    assert(/^(Criar um|Editar, arquivar)/.test(tool.description) && !tool.description.includes('confirmar antes'), tool.description)
   }
   assertEquals(toolsForRole(ACCOUNT_TOOL_DEFINITIONS, 'viewer').map((d) => d.function.name), ['get_account_bank_details'])
 })
