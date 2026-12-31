@@ -535,7 +535,7 @@ const archivedCards = computed(() => allCards.value
   .filter((c) => c.archived)
   .sort((a, b) => lastActivity(b).localeCompare(lastActivity(a))));
 const lastActivity = (c: PayableCard) => c.raw.closed_at?.slice(0, 10)
-  ?? c.summary.items.map((i) => i.due_date ?? '').sort().pop()
+  ?? c.summary.items.map((i) => i.due_date ?? '').sort((a, b) => a.localeCompare(b)).pop()
   ?? '';
 const listCards = computed(() => (showArchived.value ? archivedCards.value : cards.value));
 
