@@ -177,7 +177,7 @@ const suggestion = computed(() => {
     const candidate = projection.value.events
       .filter((e) => e.kind === 'transaction' && e.amount < 0 && e.date >= first.from && e.date <= first.to && Math.abs(e.amount) >= gap)
       .sort((a, b) => Math.abs(a.amount) - Math.abs(b.amount))[0];
-    if (candidate) return `Pagar ${candidate.name} (${formatBRL(Math.abs(candidate.amount))}) em ${dayMonth(first.back)}, quando o saldo volta, evita o negativo.`;
+    if (candidate) return `Pagar ${candidate.name} (${formatBRL(Math.abs(candidate.amount))}) em ${dayMonth(first.back.date)}, quando o saldo volta, evita o negativo.`;
   }
   return `Faltam ${formatBRL(gap)} até ${dayMonth(first.min.date)}: adie um pagamento ou traga dinheiro de fora das contas.`;
 });

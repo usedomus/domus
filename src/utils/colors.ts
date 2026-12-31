@@ -11,7 +11,7 @@ export const randomPresetColor = (): string =>
 /** Texto que lê melhor sobre uma cor escolhida pela pessoa (#rrggbb): escuro ou branco. */
 export const textOn = (hex: string): string => {
   const [r, g, b] = [1, 3, 5].map((i) => {
-    const v = parseInt(hex.slice(i, i + 2), 16) / 255;
+    const v = Number.parseInt(hex.slice(i, i + 2), 16) / 255;
     return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4;
   });
   // 0,18: ponto em que branco e preto têm o mesmo contraste com o fundo.
