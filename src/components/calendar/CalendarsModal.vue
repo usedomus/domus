@@ -102,7 +102,7 @@
               <button v-if="account.status === 'error'" type="button" :class="PRIMARY" :disabled="busy || embedded" @click="connect"><ActionIcon name="link" size="sm" />Reconectar</button>
               <button v-else-if="!account.can_write && !embedded" type="button" :class="GHOST" :disabled="busy" @click="connect"><ActionIcon name="link" size="sm" />Permitir edição</button>
               <button v-if="account.status !== 'error'" type="button" :class="GHOST" :disabled="busy" @click="sync(account.id)"><ActionIcon name="sync" size="sm" />Sincronizar</button>
-              <button type="button" :class="`${GHOST} hover:text-red-600 dark:hover:text-red-400`" @click="confirmAccount = account.id"><ActionIcon name="unlink" size="sm" />Desconectar</button>
+              <button v-if="isAdmin || account.connected_by === user?.id" type="button" :class="`${GHOST} hover:text-red-600 dark:hover:text-red-400`" @click="confirmAccount = account.id"><ActionIcon name="unlink" size="sm" />Desconectar</button>
             </div>
           </div>
           <div v-if="confirmAccount === account.id" class="flex flex-col gap-2 border-t border-red-100 bg-red-50 p-3 dark:border-red-500/[0.15] dark:bg-red-500/[0.08] sm:flex-row sm:items-center">
@@ -210,6 +210,8 @@ import LayerToggle from '@/components/calendar/LayerToggle.vue';
 import { PRESET_COLORS } from '@/utils/colors';
 import type { CalendarRow, GoogleAccountRow } from '@/utils/calendarEvents';
 import type { TimelineLayer } from '@/composables/useFinanceTimeline';
+import { useAuth } from '@/composables/useAuth';
+import { useWorkspaceRole } from '@/composables/useWorkspaceRole';
 
 type Tab = 'domus' | 'google' | 'financeiro';
 
@@ -272,6 +274,9 @@ const TABS = computed(() => [
 const calendarsOf = (accountId: string) => props.calendars.filter((c) => c.google_account_id === accountId);
 const confirmAccount = ref<string | null>(null);
 const openColor = ref<string | null>(null);
+// Desconectar: quem conectou ou administrador (a function google-calendar confere).
+const { user } = useAuth();
+const { isAdmin } = useWorkspaceRole();
 
 const syncedLabel = (iso: string | null) => {
   if (!iso) return 'Ainda não sincronizada';

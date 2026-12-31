@@ -54,6 +54,7 @@ export function useDismissedAlerts() {
     ready.value = true;
   };
 
+  const isDismissed = (key: string) => key in alerts.value;
   const isDismissedToday = (key: string) => alerts.value[key] === todayIso();
 
   /** Esconde o aviso pelo resto do dia, em todos os dispositivos. */
@@ -67,5 +68,5 @@ export function useDismissedAlerts() {
     if (error) console.error('Erro ao salvar o aviso dispensado:', error);
   };
 
-  return { ready: computed(() => ready.value), load, isDismissedToday, dismissForToday };
+  return { ready: computed(() => ready.value), load, isDismissed, isDismissedToday, dismissForToday };
 }

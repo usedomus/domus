@@ -1,7 +1,7 @@
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts"
 import { createClient, type SupabaseClient } from 'https://esm.sh/@supabase/supabase-js@2'
 import {
-  GOOGLE_SCOPES, WRITE_SCOPE, signState, verifyState, safeReturnPath, mapGoogleEvent, nearestPresetColor, syncWindow,
+  GOOGLE_SCOPES, WRITE_SCOPE, EVENT_COST_DENIED, eventBodyForRole, canDisconnectAccount, signState, verifyState, safeReturnPath, mapGoogleEvent, nearestPresetColor, syncWindow,
   toGoogleEvent, type GoogleEvent, type DomusEventInput,
 } from '../_shared/google-calendar.ts'
 
@@ -252,7 +252,7 @@ const keepSeriesDate = (master: GoogleEvent, event: DomusEventInput): DomusEvent
 }
 
 const handleEventSave = async (db: SupabaseClient, workspaceId: string, body: any) => {
-  const { calendarId, eventId, scope, cost } = body
+  const { calendarId, eventId, scope, cost, keepCost } = body
   const event = body.event as DomusEventInput
   if (!event?.title?.trim() || !event?.starts_on) throw new Error('Título e data são obrigatórios')
   if (cost && event.repeat !== 'none') throw new Error('Evento que se repete não pode ter custo')
@@ -299,7 +299,7 @@ const handleEventSave = async (db: SupabaseClient, workspaceId: string, body: an
   if (!saved.recurrence?.length && event.repeat === 'none') {
     const { data: row } = await db.from('calendar_events').select('id')
       .eq('calendar_id', calendar.id).eq('external_id', saved.id).maybeSingle()
-    if (row && (cost || eventId)) {
+    if (row && !keepCost && (cost || eventId)) {
       const { data, error } = await db.rpc('calendar_set_event_cost', { p_event_id: row.id, p_cost: cost || null })
       if (error) throw error
       costResult = data
@@ -427,9 +427,12 @@ const handleUserAction = async (req: Request, body: any) => {
 
   if (action === 'disconnect') {
     if (!accountId) return jsonResponse({ error: 'accountId é obrigatório' }, 400)
-    const { data: account } = await db.from('google_calendar_accounts').select('id, secret_id')
+    const { data: account } = await db.from('google_calendar_accounts').select('id, secret_id, connected_by')
       .eq('id', accountId).eq('workspace_id', workspaceId).maybeSingle()
     if (!account) return jsonResponse({ error: 'Conta não encontrada' }, 404)
+    if (!canDisconnectAccount(membership.role, user.id, account.connected_by)) {
+      return jsonResponse({ error: 'Só quem conectou a conta ou um administrador pode desconectar.' }, 403)
+    }
     // Revoga no Google (melhor esforço) antes de apagar a credencial.
     try {
       const { data: refreshToken } = await db.rpc('vault_read_secret', { p_secret_id: account.secret_id })
@@ -446,7 +449,11 @@ const handleUserAction = async (req: Request, body: any) => {
     return jsonResponse({ success: true })
   }
 
-  if (EVENT_ACTIONS.has(action)) return await handleEventAction(db, workspaceId, body)
+  if (EVENT_ACTIONS.has(action)) {
+    const allowed = eventBodyForRole(body, membership.role)
+    if (!allowed) return jsonResponse({ error: EVENT_COST_DENIED }, 403)
+    return await handleEventAction(db, workspaceId, allowed)
+  }
 
   return jsonResponse({ error: 'action inválida' }, 400)
 }

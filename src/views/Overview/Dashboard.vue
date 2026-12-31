@@ -17,6 +17,8 @@
       </template>
     </PageBreadcrumb>
 
+    <LegalUpdateNotice class="mb-6" />
+
     <CashflowAlert class="mb-6" />
 
     <DashboardInsights class="mb-6" />
@@ -249,6 +251,7 @@ import AdminLayout from '@/components/layout/AdminLayout.vue';
 import MonthCarousel from '@/components/common/MonthCarousel.vue';
 import DashboardInsights from '@/components/common/DashboardInsights.vue';
 import CashflowAlert from '@/components/common/CashflowAlert.vue';
+import LegalUpdateNotice from '@/components/common/LegalUpdateNotice.vue';
 import MonthSpendingModal from '@/components/financial/MonthSpendingModal.vue';
 import TransactionModal from '@/components/financial/TransactionModal.vue';
 import CardTransactionModal from '@/components/financial/CardTransactionModal.vue';

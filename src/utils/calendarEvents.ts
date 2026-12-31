@@ -25,6 +25,7 @@ export interface CalendarRow {
 export interface GoogleAccountRow {
   id: string;
   google_email: string;
+  connected_by: string | null;
   status: 'active' | 'error';
   last_error: string | null;
   last_synced_at: string | null;

@@ -72,7 +72,7 @@ export function useCalendarEvents() {
     calendars.value = (data || []) as CalendarRow[];
     const { data: accounts, error: accountsError } = await supabase
       .from('google_calendar_accounts')
-      .select('id, google_email, status, last_error, last_synced_at, can_write')
+      .select('id, google_email, connected_by, status, last_error, last_synced_at, can_write')
       .eq('workspace_id', workspaceId)
       .order('created_at', { ascending: true });
     if (accountsError) throw accountsError;

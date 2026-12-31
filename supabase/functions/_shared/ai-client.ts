@@ -134,6 +134,9 @@ export const headerSafe = (value: string): string => value.replace(/[^\x20-\x7E\
 // Monta o request no formato de cada provedor. `body` vem sem model/models/usage.
 function buildRequest(route: AiRoute, body: Record<string, unknown>, title: string): { headers: Record<string, string>; payload: Record<string, unknown> } {
   if (route.provider === 'openrouter') {
+    // deny: só provedores que não guardam nem treinam com os dados (política de
+    // privacidade, seção 4; exigência do Google para dados da agenda).
+    const provider = { ...(body.provider as Record<string, unknown> | undefined), data_collection: 'deny' }
     return {
       headers: {
         'Authorization': `Bearer ${route.apiKey}`,
@@ -141,7 +144,7 @@ function buildRequest(route: AiRoute, body: Record<string, unknown>, title: stri
         'HTTP-Referer': 'https://my.usedomus.app',
         'X-Title': headerSafe(title),
       },
-      payload: { ...body, models: route.models, usage: { include: true } },
+      payload: { ...body, provider, models: route.models, usage: { include: true } },
     }
   }
   // 9Router: um modelo/combo; campos exclusivos do OpenRouter fora.

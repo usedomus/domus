@@ -48,6 +48,7 @@ A lista do Visualizador no Cato (`_shared/cato-roles.ts`) é de **permitidos**: 
 **Edge functions**:
 - `chat`, `telegram-webhook`, `mcp`: ferramentas, executores e confirmações filtrados pelo papel (`_shared/cato-roles.ts`); o Visualizador recebe no prompt o que pode fazer. Evento com custo é finanças; apagar evento pelo Visualizador não apaga a despesa ligada.
 - `categorize-pending-transactions`, `suggest-tags-pending-transactions`, `import-transactions`: Membro+.
+- `google-calendar`: custo de evento é Membro+ (o Visualizador edita o evento sem mexer na despesa); desconectar uma conta é de quem conectou ou Admin+.
 - `ai-provider-settings`, `openrouter-credentials`: proprietário.
 - `manage-members`: regra `memberManagementError` (`_shared/tenant-guard.ts`).
 

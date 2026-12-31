@@ -79,3 +79,26 @@ Deno.test('aiChat com orçamento: não começa tentativa sem tempo útil', async
 Deno.test('relatório mensal: padrão do Domus é qwen → glm', () => {
   assertEquals(DOMUS_DEFAULT_MODELS.monthly_report, ['qwen/qwen3.5-9b', 'z-ai/glm-5.3-flash'])
 })
+
+Deno.test('OpenRouter recebe data_collection deny; 9Router não recebe provider', async () => {
+  const sent: Record<string, any>[] = []
+  const realFetch = globalThis.fetch
+  globalThis.fetch = ((_url: string, init: RequestInit) => {
+    sent.push(JSON.parse(String(init.body)))
+    return Promise.resolve(new Response('erro', { status: 500 }))
+  }) as typeof fetch
+  try {
+    const ai = {
+      workspaceId: 'w', provider: '9router' as const, configured: () => true,
+      routes: () => [
+        { provider: '9router' as const, url: 'https://router.test/v1/chat/completions', apiKey: 'k', models: ['m'] },
+        { provider: 'openrouter' as const, url: 'https://openrouter.test/api/v1/chat/completions', apiKey: 'k', models: ['m'] },
+      ],
+    }
+    await aiChat(ai, 'chat', { messages: [], provider: { sort: 'price' } }, { source: 't' })
+    assertEquals(sent[0].provider, undefined)
+    assertEquals(sent[1].provider, { sort: 'price', data_collection: 'deny' })
+  } finally {
+    globalThis.fetch = realFetch
+  }
+})

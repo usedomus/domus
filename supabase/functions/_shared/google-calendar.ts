@@ -3,13 +3,25 @@
 // calendar_events e escolha de cor da paleta do app.
 import { stripTags, trimEndChars } from './text-utils.ts';
 
-// calendar.readonly: lista de agendas; calendar.events: ler e escrever eventos.
+// calendarlist.readonly: lista de agendas; calendar.events: ler e escrever eventos.
 export const GOOGLE_SCOPES = [
   'openid', 'email',
-  'https://www.googleapis.com/auth/calendar.readonly',
+  'https://www.googleapis.com/auth/calendar.calendarlist.readonly',
   'https://www.googleapis.com/auth/calendar.events',
 ];
 export const WRITE_SCOPE = 'https://www.googleapis.com/auth/calendar.events';
+
+// Papéis (docs/13): a agenda é livre pra todos, mas custo é finanças e a conta
+// Google é de quem conectou.
+export const EVENT_COST_DENIED = 'Seu papel neste espaço não permite lançar custo em evento.';
+/** Pedido de evento conforme o papel; null = recusado (Visualizador com custo). */
+export const eventBodyForRole = <T extends { cost?: unknown }>(body: T, role: string): (T & { keepCost?: boolean; deleteCost?: boolean }) | null => {
+  if (role !== 'viewer') return body;
+  return body.cost ? null : { ...body, keepCost: true, deleteCost: false };
+};
+export const canDisconnectAccount = (role: string, userId: string, connectedBy: string | null) =>
+  connectedBy === userId || role === 'owner' || role === 'admin';
+
 export const LOCAL_TIME_ZONE = 'America/Sao_Paulo';
 export const SYNC_PAST_DAYS = 30;
 export const SYNC_FUTURE_DAYS = 180;

@@ -1,5 +1,5 @@
 import { assertEquals } from 'https://deno.land/std@0.224.0/assert/mod.ts';
-import { signState, verifyState, safeReturnPath, mapGoogleEvent, nearestPresetColor, localParts, toGoogleEvent } from './google-calendar.ts';
+import { signState, verifyState, safeReturnPath, mapGoogleEvent, nearestPresetColor, localParts, toGoogleEvent, eventBodyForRole, canDisconnectAccount } from './google-calendar.ts';
 
 const SECRET = 'segredo-de-teste';
 const state = { workspaceId: 'ws', userId: 'u', returnTo: '/calendar', exp: 2_000_000_000, nonce: 'n' };
@@ -90,4 +90,17 @@ Deno.test('repetição com hora: UNTIL em UTC cobrindo o último dia', () => {
 Deno.test('etag e série do Google vão pro mapeamento', () => {
   const e = mapGoogleEvent({ id: 'abc_20260924', etag: '"123"', recurringEventId: 'abc', start: { date: '2026-09-24' } });
   assertEquals([e?.external_etag, e?.external_recurring_id], ['"123"', 'abc']);
+});
+
+Deno.test('evento por papel: Visualizador não mexe em custo nem apaga despesa', () => {
+  assertEquals(eventBodyForRole({ cost: { amount: 10 } }, 'viewer'), null);
+  assertEquals(eventBodyForRole({ cost: null, deleteCost: true }, 'viewer'), { cost: null, deleteCost: false, keepCost: true });
+  assertEquals(eventBodyForRole({ cost: { amount: 10 } }, 'member'), { cost: { amount: 10 } });
+});
+
+Deno.test('desconectar conta Google: quem conectou ou administrador', () => {
+  assertEquals(canDisconnectAccount('viewer', 'u', 'u'), true);
+  assertEquals(canDisconnectAccount('admin', 'u', 'outro'), true);
+  assertEquals(canDisconnectAccount('member', 'u', 'outro'), false);
+  assertEquals(canDisconnectAccount('member', 'u', null), false);
 });
