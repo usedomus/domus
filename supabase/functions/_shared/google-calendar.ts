@@ -22,6 +22,10 @@ export const eventBodyForRole = <T extends { cost?: unknown }>(body: T, role: st
 export const canDisconnectAccount = (role: string, userId: string, connectedBy: string | null) =>
   connectedBy === userId || role === 'owner' || role === 'admin';
 
+/** Recusas do Google que só uma nova conexão resolve: acesso revogado/vencido
+ * ou credencial emitida para outro client OAuth (client trocado). */
+export const needsReconnect = (error: unknown) => error === 'invalid_grant' || error === 'unauthorized_client';
+
 export const LOCAL_TIME_ZONE = 'America/Sao_Paulo';
 export const SYNC_PAST_DAYS = 30;
 export const SYNC_FUTURE_DAYS = 180;

@@ -1,5 +1,5 @@
 import { assertEquals } from 'https://deno.land/std@0.224.0/assert/mod.ts';
-import { signState, verifyState, safeReturnPath, mapGoogleEvent, nearestPresetColor, localParts, toGoogleEvent, eventBodyForRole, canDisconnectAccount } from './google-calendar.ts';
+import { signState, verifyState, safeReturnPath, mapGoogleEvent, nearestPresetColor, localParts, toGoogleEvent, eventBodyForRole, canDisconnectAccount, needsReconnect } from './google-calendar.ts';
 
 const SECRET = 'segredo-de-teste';
 const state = { workspaceId: 'ws', userId: 'u', returnTo: '/calendar', exp: 2_000_000_000, nonce: 'n' };
@@ -103,4 +103,11 @@ Deno.test('desconectar conta Google: quem conectou ou administrador', () => {
   assertEquals(canDisconnectAccount('admin', 'u', 'outro'), true);
   assertEquals(canDisconnectAccount('member', 'u', 'outro'), false);
   assertEquals(canDisconnectAccount('member', 'u', null), false);
+});
+
+Deno.test('recusa do Google que pede reconexão', () => {
+  assertEquals(needsReconnect('invalid_grant'), true);
+  assertEquals(needsReconnect('unauthorized_client'), true);
+  assertEquals(needsReconnect('invalid_client'), false);
+  assertEquals(needsReconnect(undefined), false);
 });

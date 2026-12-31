@@ -1,7 +1,7 @@
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts"
 import { createClient, type SupabaseClient } from 'https://esm.sh/@supabase/supabase-js@2'
 import {
-  GOOGLE_SCOPES, WRITE_SCOPE, EVENT_COST_DENIED, eventBodyForRole, canDisconnectAccount, signState, verifyState, safeReturnPath, mapGoogleEvent, nearestPresetColor, syncWindow,
+  GOOGLE_SCOPES, WRITE_SCOPE, EVENT_COST_DENIED, eventBodyForRole, canDisconnectAccount, needsReconnect, signState, verifyState, safeReturnPath, mapGoogleEvent, nearestPresetColor, syncWindow,
   toGoogleEvent, type GoogleEvent, type DomusEventInput,
 } from '../_shared/google-calendar.ts'
 
@@ -54,7 +54,7 @@ const tokenRequest = async (params: Record<string, string>) => {
   })
   const body = await res.json().catch(() => ({}))
   if (!res.ok) {
-    if (body?.error === 'invalid_grant') throw new ReconnectError('Acesso revogado ou expirado. Conecte a conta de novo.')
+    if (needsReconnect(body?.error)) throw new ReconnectError('Acesso revogado ou expirado. Conecte a conta de novo.')
     throw new Error(`Google recusou o token: ${body?.error_description || body?.error || res.status}`)
   }
   return body as { access_token: string; refresh_token?: string; id_token?: string; scope?: string }
