@@ -1,6 +1,6 @@
 <template>
   <section
-    v-if="projection && negativeFrom && alertsReady && !dismissedToday"
+    v-if="projection && summary && alertsReady && !dismissedToday"
     aria-label="Alerta de saldo"
     class="rounded-2xl border border-red-300 bg-red-50 p-4 dark:border-red-500/40 dark:bg-red-500/10 sm:p-5"
   >
@@ -9,10 +9,9 @@
         <path d="M12 9v4" /><path d="M12 17h.01" /><path d="M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0Z" />
       </svg>
       <div class="min-w-0 flex-1">
-        <p class="text-base font-semibold text-gray-900 dark:text-white">{{ headline }}</p>
+        <p class="text-base font-semibold text-gray-900 dark:text-white">{{ summary.headline }}</p>
         <p class="text-sm text-red-700 dark:text-red-300">
-          Somando todas as contas, chega a {{ formatBRL(minBalance) }} em {{ dayMonth(minDate) }}.
-          Depois volta a {{ formatBRL(projection.final_balance) }} até {{ dayMonth(projection.last_day) }}.
+          {{ summary.detail }}
         </p>
       </div>
       <button
@@ -38,7 +37,7 @@
       <div class="space-y-3">
         <svg :viewBox="`0 0 ${CHART_W} ${CHART_H}`" class="h-40 w-full" role="img" :aria-label="`Saldo somado previsto: menor valor ${formatBRL(minBalance)} em ${dayMonth(minDate)}`">
           <line x1="0" :y1="zeroY" :x2="CHART_W" :y2="zeroY" stroke="currentColor" class="text-gray-400" stroke-dasharray="4 4" />
-          <rect v-if="negativeBand" :x="negativeBand.x" :y="zeroY" :width="negativeBand.w" :height="CHART_H - zeroY" class="fill-red-500/10" />
+          <rect v-for="band in negativeBands" :key="band.x" :x="band.x" :y="zeroY" :width="band.w" :height="CHART_H - zeroY" class="fill-red-500/10" />
           <polyline :points="chartPoints" fill="none" stroke="currentColor" class="text-brand-500" stroke-width="2.5" />
         </svg>
         <p v-if="suggestion" class="rounded-lg bg-white px-3 py-2 text-sm text-gray-700 dark:bg-gray-900 dark:text-gray-200">
@@ -81,16 +80,14 @@ import { supabase } from '@/lib/supabase';
 import { useWorkspaceStore } from '@/stores/workspace';
 import { useDismissedAlerts } from '@/composables/useDismissedAlerts';
 import { formatBRL } from '@/utils/currency';
+import { dayMonth, negativePeriods, negativeSummary } from '@/utils/negativePeriods';
 
 interface ProjectionEvent { date: string; name: string; amount: number; kind: string; account: string | null }
 interface Projection {
   today: string;
   last_day: string;
   start_balance: number;
-  final_balance: number;
   min: { date: string; balance: number };
-  negative_from: string | null;
-  negative_to: string | null;
   days: { date: string; balance: number }[];
   events: ProjectionEvent[];
   account_warnings: { account_id: string; account: string; date: string; balance: number }[];
@@ -130,21 +127,13 @@ const load = async () => {
 };
 watch(currentWorkspace, () => { void dismissed.load(); void load(); }, { immediate: true });
 
-const negativeFrom = computed(() => projection.value?.negative_from ?? null);
+const days = computed(() => (projection.value?.days ?? []).map((d) => ({ date: d.date, balance: Number(d.balance) })));
+const periods = computed(() => negativePeriods(days.value));
+const summary = computed(() => negativeSummary(days.value));
 const minBalance = computed(() => Number(projection.value?.min.balance ?? 0));
 const minDate = computed(() => projection.value?.min.date ?? '');
 
-const dayMonth = (iso: string | null | undefined) => (iso ? `${iso.slice(8, 10)}/${iso.slice(5, 7)}` : '');
 const weekday = (iso: string) => WEEKDAYS[new Date(`${iso}T12:00:00`).getDay()];
-
-const headline = computed(() => {
-  const p = projection.value;
-  if (!p?.negative_from) return '';
-  const lastDay = p.negative_to && p.negative_to !== p.last_day ? p.negative_to : null;
-  if (!lastDay) return `O saldo das suas contas fica negativo a partir de ${dayMonth(p.negative_from)}`;
-  if (lastDay === p.negative_from) return `O saldo das suas contas fica negativo em ${dayMonth(p.negative_from)}`;
-  return `O saldo das suas contas fica negativo de ${dayMonth(p.negative_from)} a ${dayMonth(lastDay)}`;
-});
 
 // Gráfico: escala simétrica em torno do zero.
 const scale = computed(() => Math.max(1, ...(projection.value?.days ?? []).map((d) => Math.abs(Number(d.balance)))));
@@ -155,22 +144,18 @@ const chartPoints = computed(() => {
   const days = projection.value?.days ?? [];
   return days.map((d, i) => `${xOf(i, days.length).toFixed(1)},${yOf(Number(d.balance)).toFixed(1)}`).join(' ');
 });
-const negativeBand = computed(() => {
-  const p = projection.value;
-  if (!p?.negative_from) return null;
-  const days = p.days;
-  const start = days.findIndex((d) => d.date === p.negative_from);
-  const end = days.findIndex((d) => d.date === (p.negative_to ?? p.last_day));
-  if (start < 0) return null;
-  const x = xOf(start, days.length);
-  return { x, w: Math.max(4, xOf(end < 0 ? days.length - 1 : end, days.length) - x) };
+const negativeBands = computed(() => {
+  const count = days.value.length;
+  const xOfDay = (date: string) => xOf(days.value.findIndex((d) => d.date === date), count);
+  return periods.value.map((p) => ({ x: xOfDay(p.from), w: Math.max(4, xOfDay(p.to) - xOfDay(p.from)) }));
 });
 
-// Lista: do começo até o fim do período negativo (+ a entrada que resolve).
+// Lista: do começo até o fim do último trecho negativo (+ a entrada que resolve).
 const eventGroups = computed(() => {
   const p = projection.value;
-  if (!p) return [];
-  const stop = p.negative_to && p.negative_to !== p.last_day ? p.negative_to : p.min.date;
+  const last = periods.value[periods.value.length - 1];
+  if (!p || !last) return [];
+  const stop = last.back ? last.to : last.min.date;
   const recovery = p.events.find((e) => e.date > stop && e.amount > 0)?.date ?? stop;
   const byDate = new Map<string, ProjectionEvent[]>();
   p.events.filter((e) => e.date <= recovery).forEach((e) => {
@@ -182,23 +167,19 @@ const eventGroups = computed(() => {
   return [...byDate.entries()].map(([date, events]) => ({ date, events, balance: balanceOf.get(date) ?? 0 }));
 });
 
-// Sugestão: a menor despesa pendente dentro do período negativo que, paga
+// Sugestão: a menor despesa pendente dentro do primeiro trecho negativo que, paga
 // no dia em que volta ao positivo, cobre o buraco.
 const suggestion = computed(() => {
-  const p = projection.value;
-  if (!p?.negative_from) return '';
-  const gap = Math.abs(minBalance.value);
-  const until = p.negative_to && p.negative_to !== p.last_day ? p.negative_to : null;
-  if (until) {
-    const candidate = p.events
-      .filter((e) => e.kind === 'transaction' && e.amount < 0 && e.date >= p.negative_from! && e.date <= until && Math.abs(e.amount) >= gap)
+  const first = periods.value[0];
+  if (!projection.value || !first) return '';
+  const gap = Math.abs(first.min.balance);
+  if (first.back) {
+    const candidate = projection.value.events
+      .filter((e) => e.kind === 'transaction' && e.amount < 0 && e.date >= first.from && e.date <= first.to && Math.abs(e.amount) >= gap)
       .sort((a, b) => Math.abs(a.amount) - Math.abs(b.amount))[0];
-    const payDay = new Date(`${until}T12:00:00`);
-    payDay.setDate(payDay.getDate() + 1);
-    const payIso = payDay.toLocaleDateString('sv-SE');
-    if (candidate) return `Pagar ${candidate.name} (${formatBRL(Math.abs(candidate.amount))}) em ${dayMonth(payIso)}, quando o saldo volta, evita o negativo.`;
+    if (candidate) return `Pagar ${candidate.name} (${formatBRL(Math.abs(candidate.amount))}) em ${dayMonth(first.back)}, quando o saldo volta, evita o negativo.`;
   }
-  return `Faltam ${formatBRL(gap)} nesse período: adie um pagamento ou traga dinheiro de fora das contas.`;
+  return `Faltam ${formatBRL(gap)} até ${dayMonth(first.min.date)}: adie um pagamento ou traga dinheiro de fora das contas.`;
 });
 
 // Só avisos de contas diferentes do que já aparece no total.
