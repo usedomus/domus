@@ -32,7 +32,7 @@
 
       <router-link
         to="/"
-        class="inline-flex items-center justify-center rounded-lg bg-brand-500 px-6 py-3.5 text-sm font-medium text-white shadow-theme-xs hover:bg-brand-600 transition-colors"
+        class="inline-flex items-center justify-center rounded-lg bg-brand-500 px-6 py-3.5 text-sm font-medium text-gray-950 shadow-theme-xs hover:bg-brand-600 transition-colors"
       >
         Voltar ao Início
       </router-link>

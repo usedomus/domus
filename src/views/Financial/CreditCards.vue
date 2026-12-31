@@ -56,7 +56,7 @@
             <button
               @click="statusFilter = statusFilter === 'active' ? 'archived' : 'active'"
               :class="statusFilter === 'archived'
-                ? 'bg-brand-500 border-brand-500 text-white'
+                ? 'bg-brand-500 border-brand-500 text-gray-950'
                 : 'bg-white dark:bg-gray-800 border-gray-300 dark:border-gray-600 text-gray-600 dark:text-gray-400 hover:bg-gray-50 dark:hover:bg-gray-700'"
               class="h-11 w-11 flex items-center justify-center border rounded-lg transition-colors shrink-0"
               :title="statusFilter === 'archived' ? 'Mostrando arquivados — clique para ver ativos' : 'Ver cartões arquivados'"
@@ -701,151 +701,78 @@
         </template>
     </BaseModal>
 
-    <!-- Modal de Detalhes do Cartão -->
-    <BaseModal :show="viewModal.show" size="lg" title="Detalhes do Cartão" @close="closeViewModal">
-      <div v-if="viewModal.card" class="space-y-4">
-        <!-- Header com Icone e Nome -->
-        <div class="flex items-center gap-3 p-3 bg-gray-50 dark:bg-gray-800/50 rounded-xl">
-          <div class="w-12 h-12 rounded-lg bg-white dark:bg-gray-700 flex items-center justify-center shadow-sm shrink-0 overflow-hidden">
-            <InstitutionLogo
-              v-if="getSelectedAccount(viewModal.card.default_payment_account_id)?.institutions?.logo_base64"
-              :src="getSelectedAccount(viewModal.card.default_payment_account_id).institutions.logo_base64"
-              class="h-full w-full"
-            />
-            <CardBrandIcon v-else :brand="viewModal.card.brand" class="w-7 h-7 text-gray-400" />
+    <!-- Detalhes do cartão -->
+    <DetailModal :show="viewModal.show" title="Cartão" :actions="viewActions" @close="closeViewModal">
+      <template #object>
+        <div v-if="viewModal.card" class="flex aspect-[1.586] flex-col justify-between rounded-2xl p-5 text-white/85" :style="{ backgroundColor: viewCardColor }">
+          <div class="flex min-w-0 items-center gap-2.5">
+            <InstitutionLogo v-if="viewCardInstitution?.logo_base64" :src="viewCardInstitution.logo_base64" class="size-8 shrink-0 rounded-lg" />
+            <h3 class="truncate text-lg font-semibold text-white">{{ viewModal.card.name }}</h3>
           </div>
-          <div class="min-w-0">
-            <h2 class="text-lg font-bold text-gray-900 dark:text-white truncate">{{ viewModal.card.name }}</h2>
-            <div class="flex items-center gap-2 mt-0.5">
-              <span class="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium bg-brand-100 text-brand-800 dark:bg-brand-900/30 dark:text-brand-300">
-                {{ brandLabel(viewModal.card.brand) }}
-              </span>
-              <span v-if="viewModal.card.is_main" class="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium bg-green-100 text-green-800 dark:bg-green-900/30 dark:text-green-300">
-                Principal
-              </span>
-              <span v-if="isBenefitCard(viewModal.card)" class="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium bg-teal-500/15 text-teal-700 dark:text-teal-300">
-                Benefício
-              </span>
-            </div>
+          <div class="flex items-center justify-between gap-3">
+            <span class="h-7 w-9 rounded-md bg-white/40" aria-hidden="true"></span>
+            <span v-if="viewModal.card.is_main || isBenefitCard(viewModal.card)" class="shrink-0 rounded-full bg-black/25 px-2.5 py-0.5 text-xs text-white">{{ isBenefitCard(viewModal.card) ? 'Benefício' : 'Principal' }}</span>
           </div>
-        </div>
-
-        <!-- Grid de Informações Financeiras — um card só, com divisores internos -->
-        <div class="grid grid-cols-2 rounded-xl border border-gray-100 dark:border-gray-800 bg-white dark:bg-gray-800/30">
-          <!-- Benefício: saldo disponível e crédito mensal no lugar do limite -->
-          <div v-if="isBenefitCard(viewModal.card)" class="border-b border-r border-gray-100 dark:border-gray-800 p-3">
-            <p class="text-xs text-gray-500 dark:text-gray-400 mb-0.5">Saldo disponível</p>
-            <p class="text-base font-bold text-teal-700 dark:text-teal-300">
-              {{ isBalanceRevealed(viewModal.card.id) ? formatCurrency(benefitBalanceOf(viewModal.card)) : '••••••' }}
-            </p>
-          </div>
-          <div v-else class="border-b border-r border-gray-100 dark:border-gray-800 p-3">
-            <p class="text-xs text-gray-500 dark:text-gray-400 mb-0.5">Limite</p>
-            <p class="text-base font-bold text-gray-900 dark:text-white">
-              {{ formatCurrency(viewModal.card.limit_amount || 0) }}
-            </p>
-          </div>
-          <div class="border-b border-gray-100 dark:border-gray-800 p-3">
-            <p class="text-xs text-gray-500 dark:text-gray-400 mb-0.5">Fatura Atual</p>
-            <div class="flex items-center gap-1.5">
-              <p class="text-base font-bold text-orange-500">
-                {{ isBalanceRevealed(viewModal.card.id) ? formatCurrency(viewModal.card.invoices?.[0]?.total_amount || 0) : '••••••' }}
-              </p>
-              <button
-                v-if="!showBalances"
-                @click.stop="toggleBalanceReveal(viewModal.card.id)"
-                class="p-0.5 text-gray-400 hover:text-gray-600 dark:hover:text-gray-200 rounded transition-colors"
-                :title="isBalanceRevealed(viewModal.card.id) ? 'Ocultar saldo' : 'Exibir saldo'"
-              >
-                <VIcon :name="isBalanceRevealed(viewModal.card.id) ? 'fa-eye' : 'fa-eye-slash'" class="size-3" />
-              </button>
-            </div>
-          </div>
-          <template v-if="isBenefitCard(viewModal.card)">
-            <div class="border-r border-gray-100 dark:border-gray-800 p-3">
-              <p class="text-xs text-gray-500 dark:text-gray-400 mb-0.5">Crédito mensal</p>
-              <p class="text-sm font-semibold text-gray-900 dark:text-white">{{ formatCurrency(Number(viewModal.card.benefit_amount) || 0) }}</p>
-            </div>
-            <div class="p-3">
-              <p class="text-xs text-gray-500 dark:text-gray-400 mb-0.5">Dia do crédito</p>
-              <p class="text-sm font-semibold text-gray-900 dark:text-white">
-                Dia {{ viewModal.card.benefit_day }}<span v-if="viewModal.card.benefit_adjust_to_business_day" class="font-normal text-gray-500 dark:text-gray-400"> · dia útil anterior</span>
-              </p>
-            </div>
-          </template>
-          <template v-else>
-            <div class="border-r border-gray-100 dark:border-gray-800 p-3">
-              <p class="text-xs text-gray-500 dark:text-gray-400 mb-0.5">Disponível</p>
-              <p class="text-sm font-semibold text-green-500">
-                {{ formatCurrency((viewModal.card.limit_amount || 0) - limitUsedOf(viewModal.card)) }}
-              </p>
-            </div>
-            <div class="p-3">
-              <p class="text-xs text-gray-500 dark:text-gray-400 mb-0.5">Uso do Limite</p>
-              <p class="text-sm font-semibold text-gray-900 dark:text-white">{{ getLimitUsagePercentage(viewModal.card) }}%</p>
-            </div>
-          </template>
-        </div>
-
-        <!-- Detalhes Adicionais -->
-        <div class="rounded-xl border border-gray-100 dark:border-gray-800 divide-y divide-gray-100 dark:divide-gray-800">
-          <div v-if="!isBenefitCard(viewModal.card)" class="flex justify-between items-center px-3 py-2.5">
-            <span class="text-sm text-gray-500 dark:text-gray-400">Conta de Pagamento</span>
-            <button
-              v-if="getAccountName(viewModal.card.default_payment_account_id)"
-              @click="() => { const accountId = viewModal.card.default_payment_account_id; resetViewModal(); goToAccount(accountId); }"
-              class="text-sm font-medium text-brand-600 dark:text-brand-400 hover:underline"
-            >
-              {{ getAccountName(viewModal.card.default_payment_account_id) }}
-            </button>
-            <span v-else class="text-sm font-medium text-gray-900 dark:text-white">A definir</span>
-          </div>
-          <div v-if="!isBenefitCard(viewModal.card)" class="flex justify-between items-center px-3 py-2.5">
-            <span class="text-sm text-gray-500 dark:text-gray-400">Fechamento</span>
-            <span class="text-sm font-medium text-gray-900 dark:text-white">
-              {{ viewModal.card.is_closing_date_dynamic
-                ? `${viewModal.card.closing_days_buffer}d antes do vencimento`
-                : `Dia ${String(viewModal.card.closing_day).padStart(2, '0')}` }}
-            </span>
-          </div>
-          <div v-if="!isBenefitCard(viewModal.card)" class="flex justify-between items-center px-3 py-2.5">
-            <span class="text-sm text-gray-500 dark:text-gray-400">Vencimento</span>
-            <span class="text-sm font-medium text-gray-900 dark:text-white">Dia {{ String(viewModal.card.due_day).padStart(2, '0') }}</span>
-          </div>
-          <div v-if="formatCardDigits(viewModal.card.last_4_digits)" class="flex justify-between items-center px-3 py-2.5">
-            <span class="text-sm text-gray-500 dark:text-gray-400">Últimos Dígitos</span>
-            <span class="text-sm font-medium text-gray-900 dark:text-white font-mono">
-              •••• {{ formatCardDigits(viewModal.card.last_4_digits) }}
-            </span>
-          </div>
-          <div v-if="viewModal.card.invoices?.[0]" class="flex justify-between items-center px-3 py-2.5">
-            <span class="text-sm text-gray-500 dark:text-gray-400">Situação da Fatura</span>
-            <span
-              :class="['flex items-center gap-1 px-2 py-1 text-xs font-medium rounded-full', getInvoiceStatusClass(viewModal.card.invoices?.[0]?.status)]"
-            >
-              <svg class="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" :d="getInvoiceStatusIcon(viewModal.card.invoices?.[0]?.status)" />
-              </svg>
-              {{ viewModal.card.invoices[0].status }}
-            </span>
-          </div>
-        </div>
-      </div>
-
-      <template #footer>
-        <div class="flex flex-col sm:flex-row sm:justify-between sm:items-center gap-3">
-          <div class="grid grid-cols-2 sm:flex gap-3">
-            <Button variant="outline" size="sm" icon="cancel" :on-click="closeViewModal">Fechar</Button>
-            <Button variant="danger" size="sm" icon="delete" :on-click="deleteFromViewModal">Excluir</Button>
-          </div>
-
-          <div class="grid grid-cols-2 sm:flex gap-3">
-            <Button variant="outline" size="sm" icon="view" :on-click="() => { const card = viewModal.card; resetViewModal(); goToStatement(card); }">Ver Extrato</Button>
-            <Button variant="primary" size="sm" icon="edit" :on-click="editFromViewModal">Editar Cartão</Button>
+          <div class="flex items-end justify-between gap-3">
+            <span class="truncate tracking-wider">{{ formatCardDigits(viewModal.card.last_4_digits) ? `•••• ${formatCardDigits(viewModal.card.last_4_digits)}` : '' }}</span>
+            <span class="flex shrink-0 items-center gap-2 text-sm">{{ brandLabel(viewModal.card.brand) }}<CardBrandIcon :brand="viewModal.card.brand" class="size-6" /></span>
           </div>
         </div>
       </template>
-    </BaseModal>
+
+      <template v-if="viewModal.card">
+        <div class="flex items-end justify-between gap-3">
+          <div>
+            <p class="text-[15px] text-gray-500 dark:text-gray-400">{{ isBenefitCard(viewModal.card) ? 'Saldo disponível' : `Fatura de ${selectedMonthName}` }}</p>
+            <div class="flex items-center gap-1">
+              <p class="text-[34px] font-bold leading-tight tracking-tight text-gray-900 tabular-nums dark:text-white">{{ viewMoney(isBenefitCard(viewModal.card) ? benefitBalanceOf(viewModal.card) : viewInvoiceTotal) }}</p>
+              <button
+                v-if="!showBalances"
+                type="button"
+                class="flex size-11 items-center justify-center text-gray-500 dark:text-gray-400"
+                :aria-label="isBalanceRevealed(viewModal.card.id) ? 'Ocultar saldo' : 'Exibir saldo'"
+                @click="toggleBalanceReveal(viewModal.card.id)"
+              >
+                <VIcon :name="isBalanceRevealed(viewModal.card.id) ? 'fa-eye' : 'fa-eye-slash'" class="size-4" />
+              </button>
+            </div>
+          </div>
+          <span v-if="viewModal.card.invoices?.[0]" class="mb-1.5 shrink-0 rounded-full px-3 py-1 text-sm font-medium" :class="invoiceStatusChipClass(invoiceStatusOf(viewModal.card))">{{ getInvoiceStatusText(invoiceStatusOf(viewModal.card)) }}</span>
+        </div>
+
+        <template v-if="!isBenefitCard(viewModal.card)">
+          <!-- Limite: esta fatura, outras em aberto e livre -->
+          <div>
+            <div class="mb-3 flex items-baseline justify-between gap-3">
+              <h3 class="font-semibold text-gray-900 dark:text-white">Limite de {{ formatCurrency(viewModal.card.limit_amount || 0) }}</h3>
+              <span class="text-sm text-gray-500 dark:text-gray-400">{{ getLimitUsagePercentage(viewModal.card) }}% em uso</span>
+            </div>
+            <div class="flex h-3 gap-[3px] overflow-hidden rounded bg-gray-200 dark:bg-gray-700" aria-hidden="true">
+              <span v-for="part in viewLimitParts.slice(0, 2)" :key="part.label" class="rounded" :class="part.color" :style="{ width: `${isBalanceRevealed(viewModal.card.id) ? part.pct : 0}%` }"></span>
+            </div>
+            <ul class="mt-3 flex flex-wrap gap-x-5 gap-y-1.5 text-sm text-gray-600 dark:text-gray-300">
+              <li v-for="part in viewLimitParts" :key="part.label" class="flex items-center gap-1.5">
+                <span class="size-2.5 rounded-sm" :class="part.color" aria-hidden="true"></span>{{ part.label }} {{ viewMoney(part.value) }}
+              </li>
+            </ul>
+          </div>
+        </template>
+
+        <dl class="divide-y divide-gray-200 border-y border-gray-200 text-[15px] dark:divide-gray-800 dark:border-gray-800">
+          <div v-for="row in viewRows" :key="row.label" class="flex min-h-12 items-center justify-between gap-4">
+            <dt class="text-gray-500 dark:text-gray-400">{{ row.label }}</dt>
+            <dd class="text-right text-gray-900 dark:text-white">{{ row.value }}</dd>
+          </div>
+          <div v-if="!isBenefitCard(viewModal.card)" class="flex min-h-12 items-center justify-between gap-4">
+            <dt class="text-gray-500 dark:text-gray-400">Paga com</dt>
+            <dd class="text-right">
+              <button v-if="getAccountName(viewModal.card.default_payment_account_id)" type="button" class="min-h-11 font-medium text-brand-700 hover:underline dark:text-brand-300" @click="openPaymentAccount">{{ getAccountName(viewModal.card.default_payment_account_id) }}</button>
+              <span v-else class="text-gray-900 dark:text-white">A definir</span>
+            </dd>
+          </div>
+        </dl>
+      </template>
+    </DetailModal>
 
     <!-- Modal de Confirmação de Exclusão -->
     <ConfirmModal
@@ -951,6 +878,10 @@
 import { LIMIT_BLOCKING_STATUSES, limitUsedByCard } from '@/utils/cardLimit';
 import { cardDigitsList, formatCardDigits } from '@/utils/cardDigits';
 import InstitutionLogo from '@/components/financial/InstitutionLogo.vue';
+import DetailModal from '@/components/ui/DetailModal.vue';
+import type { DetailAction } from '@/components/ui/detailModal';
+import { useWorkspaceRole } from '@/composables/useWorkspaceRole';
+import { bankColor, BENEFIT_CARD_COLOR } from '@/utils/bankColors';
 import ActionIcon from '@/components/ui/ActionIcon.vue';
 import { ref, computed, onMounted, watch } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
@@ -1093,6 +1024,61 @@ const deleteFromViewModal = () => {
   closeViewModal();
   if (card) confirmDelete(card);
 };
+
+const openPaymentAccount = () => {
+  const accountId = viewModal.value.card.default_payment_account_id;
+  resetViewModal();
+  goToAccount(accountId);
+};
+
+const { canWriteFinance } = useWorkspaceRole();
+const viewActions = computed<DetailAction[]>(() => {
+  const card = viewModal.value.card;
+  if (!card) return [];
+  const statement: DetailAction = { key: 'statement', label: 'Ver extrato', short: 'Extrato', icon: 'view', run: () => { resetViewModal(); void goToStatement(card); } };
+  if (!canWriteFinance.value) return [statement];
+  return [
+    { key: 'edit', label: 'Editar', icon: 'edit', tone: 'primary', run: editFromViewModal },
+    statement,
+    { key: 'delete', label: 'Excluir', icon: 'delete', tone: 'danger', run: deleteFromViewModal },
+  ];
+});
+const viewMoney = (value: number) => (isBalanceRevealed(viewModal.value.card.id) ? formatCurrency(value) : '••••••');
+const viewCardInstitution = computed(() => {
+  const card = viewModal.value.card;
+  return getSelectedAccount(card?.default_payment_account_id)?.institutions ?? card?.institutions ?? null;
+});
+const viewCardColor = computed(() => (isBenefitCard(viewModal.value.card) ? BENEFIT_CARD_COLOR : bankColor(viewCardInstitution.value?.slug)));
+const viewInvoiceTotal = computed(() => Number(viewModal.value.card?.invoices?.[0]?.total_amount) || 0);
+const viewLimitParts = computed(() => {
+  const card = viewModal.value.card;
+  if (!card) return [];
+  const limit = Number(card.limit_amount) || 0;
+  const used = limitUsedOf(card);
+  // Fatura paga não ocupa mais limite.
+  const current = invoiceStatusOf(card) === 'paid' ? 0 : Math.min(Math.max(viewInvoiceTotal.value, 0), used);
+  const pct = (value: number) => (limit > 0 ? Math.min(100, (value / limit) * 100) : 0);
+  return [
+    { label: 'Esta fatura', value: current, pct: pct(current), color: 'bg-purple-500' },
+    { label: 'Outras faturas', value: used - current, pct: pct(used - current), color: 'bg-purple-800' },
+    { label: 'Livre', value: limit - used, pct: pct(limit - used), color: 'bg-gray-400 dark:bg-gray-500' },
+  ];
+});
+const viewRows = computed(() => {
+  const card = viewModal.value.card;
+  if (!card) return [];
+  if (isBenefitCard(card)) {
+    return [
+      { label: `Gasto em ${selectedMonthName.value}`, value: viewMoney(viewInvoiceTotal.value) },
+      { label: 'Crédito mensal', value: formatCurrency(Number(card.benefit_amount) || 0) },
+      { label: 'Dia do crédito', value: `Dia ${card.benefit_day}${card.benefit_adjust_to_business_day ? ' · dia útil anterior' : ''}` },
+    ];
+  }
+  return [
+    { label: 'Fechamento', value: card.is_closing_date_dynamic ? `${card.closing_days_buffer} dias antes do vencimento` : `Dia ${pad2(card.closing_day)}` },
+    { label: 'Vencimento', value: `Dia ${pad2(card.due_day)}` },
+  ];
+});
 
 const selectedMonth = ref(new Date());
 
@@ -1471,6 +1457,7 @@ const fetchAccounts = async () => {
         is_default,
         institutions (
           name,
+          slug,
           logo_base64
         )
       `)
@@ -1546,24 +1533,6 @@ const getInvoiceStatusText = (status: string) => {
     'paid': 'Paga'
   };
   return statusMap[status] || statusMap[fallbackInvoiceStatus()];
-};
-
-const getInvoiceStatusClass = (status: string) => {
-  const classMap: Record<string, string> = {
-    'open': 'bg-blue-500/20 text-blue-300',
-    'closed': 'bg-red-500/20 text-red-300',
-    'paid': 'bg-green-500/20 text-green-300'
-  };
-  return classMap[status] || classMap[fallbackInvoiceStatus()];
-};
-
-const getInvoiceStatusIcon = (status: string) => {
-  const iconMap: Record<string, string> = {
-    'open': 'M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z', // Relógio
-    'closed': 'M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-2.5L13.732 4c-.77-.833-1.732-.833-2.464 0L4.35 16.5c-.77.833.192 2.5 1.732 2.5z', // Aviso
-    'paid': 'M5 13l4 4L19 7' // Check
-  };
-  return iconMap[status] || iconMap[fallbackInvoiceStatus()];
 };
 
 // ─── Linhas e resumo ─────────────────────────────────────────────────────────

@@ -50,7 +50,7 @@
         >
           <button
             @click="$emit('close')"
-            class="inline-flex items-center gap-2 px-4 h-11 text-sm font-medium text-white bg-brand-500 rounded-lg hover:bg-brand-600 shadow-theme-xs justify-center"
+            class="inline-flex items-center gap-2 px-4 h-11 text-sm font-medium text-gray-950 bg-brand-500 rounded-lg hover:bg-brand-600 shadow-theme-xs justify-center"
           ><ActionIcon name="save" size="sm" />
             Entendi
           </button>

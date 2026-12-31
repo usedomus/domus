@@ -19,6 +19,10 @@ Em **Dinheiro › Cartões** (`/credit-cards`) ficam os cartões de crédito e o
 
 O menu `⋮` de cada cartão tem: ver detalhes, extrato, adicionar despesa ou estorno, registrar pagamento, reajustar fatura, parcelar fatura, histórico de faturas, editar, arquivar e excluir.
 
+## Detalhes do cartão
+
+Clicar no cartão abre os detalhes: a fatura do mês escolhido e a situação dela, o limite dividido em **esta fatura**, **outras faturas** e **livre**, fechamento, vencimento e a conta que paga. No cartão de benefício aparecem o saldo disponível, o gasto do mês e o crédito mensal.
+
 ## Faturas de um cartão
 
 O histórico de faturas (`/credit-cards/:id/invoices`) mostra a fatura atual, o limite, o gasto no ano, as barras dos 12 meses e a lista de faturas com valor, pago e o que falta.

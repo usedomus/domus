@@ -9,7 +9,7 @@
       @click="closeCalculator"
     ></div>
 
-    <div class="bg-gray-800 rounded-2xl p-6 w-80 relative z-10 shadow-2xl">
+    <div class="surface-dark bg-gray-800 rounded-2xl p-6 w-80 relative z-10 shadow-2xl">
       <!-- Header -->
       <div class="flex items-center justify-between mb-6">
         <h3 class="text-lg font-semibold text-white">CALCULADORA</h3>

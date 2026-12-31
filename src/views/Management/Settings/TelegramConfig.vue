@@ -57,7 +57,7 @@
             :href="pairing.deep_link"
             target="_blank"
             rel="noopener noreferrer"
-            class="inline-flex items-center gap-2 rounded-lg bg-brand-500 px-4 py-2.5 text-sm font-medium text-white hover:bg-brand-600"
+            class="inline-flex items-center gap-2 rounded-lg bg-brand-500 px-4 py-2.5 text-sm font-medium text-gray-950 hover:bg-brand-600"
           >
             Abrir no Telegram
           </a>

@@ -124,7 +124,7 @@
                 class="rounded-full border px-2.5 py-1 text-xs font-medium"
                 :class="dayFilter === option.value
                   ? 'border-brand-500/50 bg-brand-50 text-brand-600 dark:bg-brand-500/[0.12] dark:text-brand-400'
-                  : 'border-gray-300 text-gray-500 hover:text-gray-800 dark:border-gray-700 dark:text-gray-400 dark:hover:text-gray-200'"
+                  : 'border-gray-300 bg-white text-gray-500 hover:text-gray-800 dark:border-gray-700 dark:bg-transparent dark:text-gray-400 dark:hover:text-gray-200'"
                 @click="dayFilter = option.value"
               >
                 {{ option.label }}
@@ -173,7 +173,7 @@
         </section>
 
         <aside class="flex min-w-0 flex-col gap-7">
-          <section v-if="selected" aria-label="Dia selecionado" class="flex flex-col gap-2 rounded-2xl bg-gray-50 p-4 dark:bg-white/[0.03]">
+          <section v-if="selected" aria-label="Dia selecionado" class="flex flex-col gap-2 rounded-2xl border border-gray-200 bg-white p-4 dark:border-transparent dark:bg-white/[0.03]">
             <span class="text-sm text-gray-500 dark:text-gray-400">Saldo em {{ dayLabel(selected.day) }}</span>
             <span class="text-2xl font-semibold tabular-nums" :class="selected.balance < 0 ? 'text-red-600 dark:text-red-400' : 'text-gray-900 dark:text-white'">{{ mask(selected.balance) }}</span>
             <div class="flex justify-between text-[13px]"><span class="text-gray-500 dark:text-gray-400">Entradas</span><span class="tabular-nums text-gray-900 dark:text-white">{{ mask(selected.inflow) }}</span></div>
@@ -181,7 +181,7 @@
             <span v-if="selected.projected" class="text-xs text-gray-400 dark:text-gray-500">Previsão: inclui pendentes, faturas a pagar e fixas.</span>
           </section>
 
-          <section aria-label="Resultado do mês" class="flex flex-col gap-2 rounded-2xl bg-gray-50 p-4 dark:bg-white/[0.03]">
+          <section aria-label="Resultado do mês" class="flex flex-col gap-2 rounded-2xl border border-gray-200 bg-white p-4 dark:border-transparent dark:bg-white/[0.03]">
             <span class="text-sm text-gray-500 dark:text-gray-400">Resultado do mês</span>
             <span class="text-2xl font-semibold tabular-nums" :class="monthResult >= 0 ? 'text-emerald-600 dark:text-emerald-400' : 'text-red-600 dark:text-red-400'">
               {{ visible ? formatSigned(monthResult) : '••••••' }}
@@ -191,7 +191,7 @@
             <p class="text-xs leading-relaxed text-gray-400 dark:text-gray-500">{{ modeNote }}</p>
           </section>
 
-          <section aria-label="Legenda" class="flex flex-col gap-2 rounded-2xl bg-gray-50 p-4 text-[13px] text-gray-700 dark:bg-white/[0.03] dark:text-gray-300">
+          <section aria-label="Legenda" class="flex flex-col gap-2 rounded-2xl border border-gray-200 bg-white p-4 text-[13px] text-gray-700 dark:border-transparent dark:bg-white/[0.03] dark:text-gray-300">
             <span class="text-sm text-gray-500 dark:text-gray-400">Legenda</span>
             <span v-for="entry in legend" :key="entry.label" class="flex items-center gap-2">
               <span class="size-2 rounded-full" :style="{ background: entry.color }"></span>{{ entry.label }}

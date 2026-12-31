@@ -13,7 +13,7 @@
           type="button"
           @click="$emit('select', conv.id)"
           class="flex h-12 min-w-0 flex-1 items-center justify-between gap-3 px-4 text-left transition-colors md:h-14 md:px-5"
-          :class="conv.id === activeId ? 'text-brand-400' : 'text-gray-700 dark:text-gray-300 hover:text-gray-900 dark:hover:text-white'"
+          :class="conv.id === activeId ? 'text-brand-600 dark:text-brand-400' : 'text-gray-700 dark:text-gray-300 hover:text-gray-900 dark:hover:text-white'"
         >
           <span class="truncate text-[14px] md:text-[15px]">{{ conv.title || 'Nova conversa' }}</span>
           <span class="shrink-0 text-xs text-gray-600">{{ formatRelativeDate(conv.updated_at) }}</span>

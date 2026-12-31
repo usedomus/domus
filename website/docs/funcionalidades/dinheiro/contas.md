@@ -18,13 +18,23 @@ Em **Dinheiro › Contas** (`/accounts`) ficam as contas bancárias, os investim
 
 Os filtros **Corrente**, **Investimento** e **Dinheiro** separam por tipo, e o ícone de arquivo mostra as **contas arquivadas**.
 
+## Grupos de contas
+
+Se você tem várias contas no mesmo banco (por exemplo, a conta e os cofrinhos do Mercado Pago), junte-as em um grupo. Ele ocupa uma linha só, com o **saldo somado**; clique nele para ver o saldo de cada conta.
+
+- **Criar:** **Novo › Novo grupo de contas**, dê um nome e marque as contas. Dá para juntar contas de bancos diferentes, e cada conta fica em um grupo só.
+- **Editar ou desfazer:** no menu `⋮` do grupo. Desfazer não apaga nada: as contas voltam soltas para a lista.
+- Contas marcadas com **Excluir dos totais** não entram na soma do grupo, a não ser que todas as contas dele estejam marcadas.
+
+O grupo só organiza esta tela. Extratos, lançamentos e saldos continuam por conta.
+
 ## Detalhes da conta
 
-Clicar na conta abre os detalhes: saldo atual e inicial, receitas e despesas do mês, limite de cheque especial, se é a conta padrão, se fica fora dos totais, e os **dados bancários e chaves Pix** (com **Copiar tudo**).
+Clicar na conta abre os detalhes, com um cartão na cor do banco: saldo atual e previsto, quanto entrou e saiu no mês, saldo no início do mês, limite de cheque especial, se é a conta padrão, se fica fora dos totais, e os **dados bancários e chaves Pix** (com **Copiar tudo**).
 
 ![Detalhes da conta](/img/din-conta-detalhe.png)
 
-O botão **Ver extrato** abre o [Extrato](./extrato.md) filtrado por essa conta.
+Dali também dá para editar, reajustar o saldo e excluir. O botão **Ver extrato** abre o [Extrato](./extrato.md) filtrado por essa conta.
 
 ![Extrato de uma conta](/img/din-extrato-conta.png)
 

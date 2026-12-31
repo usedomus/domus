@@ -346,7 +346,7 @@
                   </button>
                   <button
                     type="submit"
-                    class="flex items-center gap-2 px-3 py-1.5 text-sm font-medium text-white bg-brand-600 border border-transparent rounded-lg hover:bg-brand-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-brand-500 disabled:opacity-50 disabled:cursor-not-allowed"
+                    class="flex items-center gap-2 px-3 py-1.5 text-sm font-medium text-gray-950 bg-brand-500 border border-transparent rounded-lg hover:bg-brand-600 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-brand-500 disabled:opacity-50 disabled:cursor-not-allowed"
                     :disabled="loading"
                   >
                     <svg v-if="!loading" class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -841,13 +841,13 @@ type TransactionType = 'income' | 'expense' | 'transfer';
 
 const typeOptions: { value: TransactionType; label: string; short: string; color: string }[] = [
     { value: 'income', label: 'Receita', short: 'Receita', color: 'text-green-600 dark:text-green-400' },
-    { value: 'expense', label: 'Despesa', short: 'Despesa', color: 'text-red-500 dark:text-red-400' },
+    { value: 'expense', label: 'Despesa', short: 'Despesa', color: 'text-red-600 dark:text-red-400' },
     { value: 'transfer', label: 'Transferência', short: 'Transf.', color: 'text-blue-500 dark:text-blue-400' },
 ];
 
 const TYPE_THEMES: Record<TransactionType, { tint: string; text: string; border: string }> = {
     income: { tint: 'bg-green-500/[0.07]', text: 'text-green-600 dark:text-green-400', border: 'border-green-500' },
-    expense: { tint: 'bg-red-500/[0.07]', text: 'text-red-500 dark:text-red-400', border: 'border-red-500' },
+    expense: { tint: 'bg-red-500/[0.07]', text: 'text-red-600 dark:text-red-400', border: 'border-red-500' },
     transfer: { tint: 'bg-blue-500/[0.07]', text: 'text-blue-500 dark:text-blue-400', border: 'border-blue-500' },
 };
 const typeTheme = computed(() => TYPE_THEMES[form.value.type]);

@@ -29,13 +29,15 @@ Em **Dinheiro › Extrato** (`/transactions/statement`) ficam todos os lançamen
   ![Menu Novo do extrato](/img/din-menu-novo.png)
 
 - **Menu `⋯` de cada lançamento:** editar, duplicar, excluir e mover para o cartão.
-- Clicar no lançamento abre os detalhes, com até quatro abas:
+- Clicar no lançamento abre os detalhes: um recibo na cor do tipo (despesa vermelha, receita verde, transferência azul), as ações (editar, duplicar, mover, efetivar ou voltar para pendente, excluir) e o resto das informações. No celular, as ações ficam na barra de baixo.
 
-| Aba | O que mostra |
+| Parte | O que mostra |
 |---|---|
-| **Detalhes** | Valor, data, conta ou cartão, categoria, fatura, tags e observações. Sempre aparece. |
+| **Recibo** | Valor, situação, conta ou cartão, categoria, fatura, tags e, em compra parcelada, a parcela atual e quanto falta. Em transferência, de onde saiu e onde entrou. |
+| **Datas** | Lançamento, efetivação e vencimento. No cartão: compra, fechamento e vencimento da fatura. |
+| **Comentário do Cato** | O que o Cato achou do lançamento. Não aparece em transferência. |
 | **Comprovante** | A imagem ou o PDF anexado. Só aparece quando há anexo. |
-| **Recorrência** | Para lançamento fixo ou parcelado: o tipo da série, o valor por mês ou o total da compra e a lista das ocorrências, com a atual marcada e o que já foi efetivado. |
-| **Sistema** | A origem do lançamento (manual no app, Cato pelo chat ou Telegram, MCP, planilha importada, assinatura ou saldo inicial), a descrição original, quem categorizou (você, IA, Cato, MCP ou planilha), a assinatura ligada e o comentário do Cato. |
+| **Parcelas** ou **Recorrência** | Para lançamento fixo ou parcelado: o tipo da série, o valor por mês ou o total da compra e a lista das ocorrências, com a atual marcada e o que já foi efetivado. |
+| **Dados do registro** | Quando e por quem foi lançado, a origem do lançamento (manual no app, Cato pelo chat ou Telegram, MCP, planilha importada, assinatura ou saldo inicial), a descrição original, quem categorizou (você, IA, Cato, MCP ou planilha) e a assinatura ligada. |
 
 O extrato do **cartão** é outra tela, descrita em [Cartões](./cartoes.md#extrato-do-cartão).

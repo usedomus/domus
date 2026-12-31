@@ -35,9 +35,9 @@ defineProps<{
 }>();
 
 const colorClasses: Record<string, string> = {
-  positive: 'text-emerald-400',
+  positive: 'text-emerald-600 dark:text-emerald-400',
   negative: 'text-rose-400',
-  warning: 'text-amber-400',
+  warning: 'text-amber-600 dark:text-amber-400',
   neutral: 'text-gray-900 dark:text-gray-100',
 };
 

@@ -3,7 +3,8 @@
 // classe antes do Vue montar (sem piscar escuro ao abrir no tema claro).
 // Dentro do app Android (WebView, html.embedded) o tema é sempre escuro nesta
 // primeira versão: as barras nativas ainda não têm tema claro.
-import { computed, ref } from 'vue';
+// As telas de acesso (login, cadastro, convite...) também são sempre escuras.
+import { computed, onBeforeMount, onUnmounted, ref } from 'vue';
 import { supabase } from '@/lib/supabase';
 import { isEmbeddedNow } from '@/composables/useEmbedded';
 
@@ -23,9 +24,18 @@ const readStored = (): ThemeName => {
 const embedded = typeof window !== 'undefined' ? isEmbeddedNow() : false;
 const chosen = ref<ThemeName>(typeof window !== 'undefined' ? readStored() : 'dark');
 
-/** Tema em uso (no Android, sempre escuro). Reativo: use dentro de computed. */
-export const currentTheme = computed<ThemeName>(() => (embedded ? 'dark' : chosen.value));
+// Contador: na troca entre duas telas de acesso, a nova pode montar antes de a antiga sair.
+const forcedDark = ref(0);
+
+/** Tema em uso (no Android e nas telas de acesso, sempre escuro). Reativo: use dentro de computed. */
+export const currentTheme = computed<ThemeName>(() => (embedded || forcedDark.value > 0 ? 'dark' : chosen.value));
 export const isDarkTheme = () => currentTheme.value === 'dark';
+
+/** Mantém o tema escuro enquanto o componente estiver na tela, sem mexer na escolha salva. */
+export function useForcedDarkTheme() {
+  onBeforeMount(() => { forcedDark.value++; });
+  onUnmounted(() => { forcedDark.value--; });
+}
 
 /** Aplica o tema no documento: classe .dark, color-scheme e theme-color. */
 export function applyTheme() {

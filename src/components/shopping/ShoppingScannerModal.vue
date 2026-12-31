@@ -29,7 +29,7 @@
       <div class="relative z-10 space-y-3 p-3 pb-6">
         <div v-if="state === 'looking-up'" class="rounded-2xl bg-gray-900 p-4 text-sm text-white/80">Procurando {{ code }}…</div>
 
-        <div v-else-if="result" class="space-y-3 rounded-2xl border border-gray-800 bg-gray-900 p-4">
+        <div v-else-if="result" class="surface-dark space-y-3 rounded-2xl border border-gray-800 bg-gray-900 p-4">
           <div class="flex items-start gap-2">
             <div class="min-w-0 flex-1">
               <p class="text-[17px] font-semibold text-white">{{ result.name }}</p>

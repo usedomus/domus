@@ -37,7 +37,7 @@
             @click="range = opt.value"
             class="h-8 px-3 rounded-lg text-xs font-medium transition-colors"
             :class="range === opt.value
-              ? 'bg-brand-500 text-white'
+              ? 'bg-brand-500 text-gray-950'
               : 'text-gray-500 dark:text-gray-400 hover:text-gray-700 dark:hover:text-gray-200'"
           >
             {{ opt.label }}

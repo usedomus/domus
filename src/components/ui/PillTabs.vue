@@ -20,7 +20,7 @@
     >
       <VIcon v-if="option.icon" :name="option.icon" class="w-3.5 h-3.5 mr-1.5 inline-block align-[-2px]" />
       {{ option.label }}
-      <span v-if="option.count !== undefined" class="ml-1.5 px-1.5 py-0.5 text-xs bg-gray-200 dark:bg-gray-600 rounded-full">{{ option.count }}</span>
+      <span v-if="option.count !== undefined" class="ml-1.5 px-1.5 py-0.5 text-xs bg-gray-200 text-gray-700 dark:bg-gray-600 dark:text-gray-200 rounded-full">{{ option.count }}</span>
     </button>
   </div>
 </template>

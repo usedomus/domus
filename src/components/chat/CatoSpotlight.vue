@@ -46,7 +46,7 @@
         <!-- Sem chave de IA: mesmo aviso da tela do Chat -->
         <div v-if="hasOpenRouterKey === false" class="flex flex-col items-start gap-3 px-5 pb-5 pt-2 text-sm text-gray-400 lg:pt-4">
           <p>O Cato precisa de uma chave da OpenRouter para conversar.</p>
-          <router-link to="/settings/openrouter" class="font-medium text-brand-400 hover:underline" @click="close">
+          <router-link to="/settings/openrouter" class="font-medium text-brand-600 dark:text-brand-400 hover:underline" @click="close">
             Configurar chave de IA
           </router-link>
         </div>
@@ -60,7 +60,7 @@
               v-if="conversationId || messages.length"
               type="button"
               :disabled="isTyping"
-              class="h-8 rounded-md px-2 font-medium text-brand-400 hover:bg-white/5 disabled:opacity-40"
+              class="h-8 rounded-md px-2 font-medium text-brand-600 dark:text-brand-400 hover:bg-white/5 disabled:opacity-40"
               @click="handleNewConversation"
             >
               Nova conversa
@@ -90,7 +90,7 @@
 
                   <div v-if="message.pendingAction" class="mt-2 rounded-xl border border-amber-500/25 bg-amber-500/10 p-3">
                     <CatoCard v-if="message.pendingAction.card" v-bind="message.pendingAction.card" class="mb-2.5 !border-transparent !bg-transparent !p-0" />
-                    <p v-else class="mb-2.5 text-xs text-amber-300">{{ message.pendingAction.summary }}</p>
+                    <p v-else class="mb-2.5 text-xs text-amber-700 dark:text-amber-300">{{ message.pendingAction.summary }}</p>
                     <div class="flex gap-2">
                       <button
                         type="button"

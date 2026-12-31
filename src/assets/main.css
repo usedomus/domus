@@ -56,6 +56,7 @@ layer(base);
   --color-brand-800: #92400e;
   --color-brand-900: #78350f;
   --color-brand-950: #451a03;
+  --color-page: #18181b; /* Fundo da página; o claro está em html:not(.dark) */
 
   /* BLUE LIGHT -> CATO VIOLET (Indigo) 
      Substitui tons claros pela cor da IA */
@@ -165,7 +166,54 @@ layer(base);
     @apply overflow-x-hidden;
   }
   body {
-    @apply relative font-normal font-outfit z-1 bg-gray-50 overflow-x-hidden;
+    @apply relative font-normal font-outfit z-1 bg-(--color-page) overflow-x-hidden;
+  }
+}
+
+/* Tema claro. Os tons de @theme foram escolhidos sobre o fundo escuro; no claro
+   eles precisam de mais contraste (texto >= 4,5:1) e de degraus entre página,
+   cartão e bloco interno. Trocar aqui os tokens evita repetir `dark:` nas telas:
+   as classes `dark:*` não são afetadas. */
+html:not(.dark) {
+  --color-page: #eeeeef;
+  --color-gray-50: #f7f7f8;
+  --color-gray-100: #f0f0f1;
+  --color-gray-200: #dedee1;
+  --color-gray-300: #c8c8cd;
+  --color-gray-400: #686871;
+  --color-gray-500: #5a5a63;
+  --color-gray-600: #4a4a52;
+  --color-brand-700: #a04904;
+  --color-amber-600: #a84f08;
+  --color-amber-700: #a04904;
+  --color-red-500: #dc2626;
+  --color-red-600: #c01818;
+  --color-green-600: #107a36;
+  --color-emerald-600: #04714f;
+  --color-teal-600: #0f766e;
+  /* Parte da cor escolhida pela pessoa (tag, categoria) quando ela vira texto. */
+  --user-color-ink: 55%;
+}
+
+/* Superfície sempre escura (leitor, calculadora): volta aos cinzas originais. */
+.surface-dark {
+  --color-gray-300: #d4d4d8;
+  --color-gray-400: #a1a1aa;
+  --color-gray-500: #71717a;
+}
+
+/* Âmbar da marca é cor de fundo; como texto no claro, só o tom escuro lê bem.
+   :where mantém a especificidade de uma classe (hover: e dark: continuam valendo). */
+@layer utilities {
+  :where(html:not(.dark)) :is(.text-brand-500, .text-brand-600):where(:not(.surface-dark *)) {
+    color: var(--color-brand-700);
+  }
+}
+
+/* Relevo dos cartões no claro; `shadow-*` da própria tela tem precedência. */
+@layer components {
+  html:not(.dark) .bg-white.border:is(.rounded-xl, .rounded-2xl) {
+    box-shadow: 0 1px 2px rgb(24 24 27 / 0.05), 0 4px 14px -4px rgb(24 24 27 / 0.1);
   }
 }
 

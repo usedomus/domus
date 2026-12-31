@@ -59,7 +59,7 @@
               <button
                 type="button"
                 :disabled="submitting || !workspaceId"
-                class="h-11 flex-1 rounded-lg bg-brand-500 text-sm font-medium text-white hover:bg-brand-600 disabled:opacity-50 flex items-center justify-center gap-2"
+                class="h-11 flex-1 rounded-lg bg-brand-500 text-sm font-medium text-gray-950 hover:bg-brand-600 disabled:opacity-50 flex items-center justify-center gap-2"
                 @click="approve"
               >
                 <div v-if="submitting" class="animate-spin rounded-full h-4 w-4 border-b-2 border-white"></div>

@@ -12,7 +12,7 @@
         <h2 class="truncate text-xl font-semibold text-gray-800 dark:text-white/90">{{ card?.name || 'Cartão' }}</h2>
         <span class="truncate text-xs text-gray-500 dark:text-gray-400">{{ cardSubtitle }}</span>
       </div>
-      <div class="flex h-10 items-center rounded-lg border border-gray-300 dark:border-white/[0.1]" role="group" aria-label="Ano">
+      <div class="flex h-10 items-center rounded-lg border border-gray-300 bg-white dark:border-white/[0.1] dark:bg-transparent" role="group" aria-label="Ano">
         <button type="button" class="flex h-full w-9 items-center justify-center text-gray-500 hover:text-gray-800 dark:text-gray-400 dark:hover:text-white" aria-label="Ano anterior" @click="selectedYear--">‹</button>
         <span class="min-w-[4rem] text-center text-sm font-semibold tabular-nums text-gray-900 dark:text-white">{{ selectedYear }}</span>
         <button type="button" class="flex h-full w-9 items-center justify-center text-gray-500 hover:text-gray-800 dark:text-gray-400 dark:hover:text-white" aria-label="Próximo ano" @click="selectedYear++">›</button>
@@ -154,7 +154,7 @@
               v-if="row.action"
               type="button"
               class="flex h-8 items-center gap-1.5 rounded-lg px-3 text-[13px] font-semibold transition-colors"
-              :class="row.action === 'Pagar' ? 'bg-brand-500 text-gray-900 hover:bg-brand-600' : 'border border-gray-300 text-gray-800 hover:bg-gray-50 dark:border-white/[0.12] dark:text-gray-100 dark:hover:bg-white/[0.04]'"
+              :class="row.action === 'Pagar' ? 'bg-brand-500 text-gray-900 hover:bg-brand-600' : 'border border-gray-300 bg-white text-gray-800 hover:bg-gray-50 dark:border-white/[0.12] dark:bg-transparent dark:text-gray-100 dark:hover:bg-white/[0.04]'"
               @click.stop="openPayment(row)"
             >
               <VIcon name="fa-hand-holding-usd" class="h-3.5 w-3.5" aria-hidden="true" />{{ row.action }}
@@ -245,7 +245,7 @@ interface InvoiceRow {
 const MONTHS = ['Janeiro', 'Fevereiro', 'Março', 'Abril', 'Maio', 'Junho', 'Julho', 'Agosto', 'Setembro', 'Outubro', 'Novembro', 'Dezembro'];
 const MONTH_SHORT = ['Jan', 'Fev', 'Mar', 'Abr', 'Mai', 'Jun', 'Jul', 'Ago', 'Set', 'Out', 'Nov', 'Dez'];
 const BAR_COLOR = SERIES_COLORS[0];
-const OUTLINE_BUTTON = 'flex h-10 items-center gap-2 rounded-lg border border-gray-300 px-3.5 text-sm text-gray-700 hover:bg-gray-50 dark:border-white/[0.1] dark:text-gray-200 dark:hover:bg-white/[0.04]';
+const OUTLINE_BUTTON = 'flex h-10 items-center gap-2 rounded-lg border border-gray-300 bg-white px-3.5 text-sm text-gray-700 hover:bg-gray-50 dark:border-white/[0.1] dark:bg-transparent dark:text-gray-200 dark:hover:bg-white/[0.04]';
 
 const route = useRoute();
 const router = useRouter();

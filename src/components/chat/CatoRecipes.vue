@@ -9,7 +9,7 @@
       :to="r.path"
       class="flex min-h-[44px] items-center gap-3 rounded-xl px-2 py-2 transition-colors hover:bg-white/5"
     >
-      <span class="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-brand-500/10 text-brand-400">
+      <span class="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-brand-500/10 text-brand-600 dark:text-brand-400">
         <VIcon name="md-restaurant" class="h-4 w-4" />
       </span>
       <span class="min-w-0 flex-1">
@@ -21,7 +21,7 @@
     <router-link
       v-if="total > recipes.length"
       to="/kitchen/recipes"
-      class="mt-1 block rounded-xl px-2 py-2 text-xs font-medium text-brand-400 hover:bg-white/5"
+      class="mt-1 block rounded-xl px-2 py-2 text-xs font-medium text-brand-600 dark:text-brand-400 hover:bg-white/5"
     >
       Ver todas na Cozinha
     </router-link>

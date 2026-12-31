@@ -1,7 +1,7 @@
 <template>
   <div class="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
     <div class="rounded-lg p-2.5" :class="stats.current_price != null ? 'bg-brand-500/[0.12]' : 'bg-gray-100 dark:bg-gray-800'">
-      <p class="text-[11px]" :class="stats.current_price != null ? 'text-brand-400' : 'text-gray-500 dark:text-gray-400'">Atual</p>
+      <p class="text-[11px]" :class="stats.current_price != null ? 'text-brand-600 dark:text-brand-400' : 'text-gray-500 dark:text-gray-400'">Atual</p>
       <template v-if="stats.current_price != null">
         <p class="text-lg font-bold text-gray-900 dark:text-white leading-tight">{{ formatBRL(stats.current_price) }}</p>
         <p class="text-[11px] text-gray-500 dark:text-gray-400">{{ formatShortDateBR(stats.current_price_date) }}</p>

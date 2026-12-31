@@ -10,6 +10,7 @@
             { label: 'Despesa', tone: 'expense', action: () => openNewExpense() },
             { label: 'Transferência', tone: 'transfer', action: () => openNewTransfer() },
             { label: 'Nova conta', action: () => openCreateModal() },
+            { label: 'Novo grupo de contas', action: () => openGroupModal(null) },
           ]"
         />
       </template>
@@ -74,7 +75,7 @@
             <button
               @click="statusFilter = statusFilter === 'active' ? 'archived' : 'active'"
               :class="statusFilter === 'archived'
-                ? 'bg-brand-500 border-brand-500 text-white'
+                ? 'bg-brand-500 border-brand-500 text-gray-950'
                 : 'bg-white dark:bg-gray-800 border-gray-300 dark:border-gray-600 text-gray-600 dark:text-gray-400 hover:bg-gray-50 dark:hover:bg-gray-700'"
               class="h-11 w-11 flex items-center justify-center border rounded-lg transition-colors shrink-0"
               :title="statusFilter === 'archived' ? 'Mostrando arquivadas — clique para ver ativas' : 'Ver contas arquivadas'"
@@ -153,25 +154,120 @@
 
       <!-- Lista de contas -->
       <div v-else-if="filteredAccounts.length > 0">
+        <div v-if="groupIds.length" class="mb-2 flex justify-end">
+          <button
+            type="button"
+            class="h-11 rounded-lg px-3 text-sm font-medium text-gray-600 hover:bg-gray-50 dark:text-gray-300 dark:hover:bg-white/[0.05]"
+            @click="toggleAllGroups"
+          >
+            {{ allGroupsOpen ? 'Recolher grupos' : 'Expandir grupos' }}
+          </button>
+        </div>
         <div class="hidden grid-cols-[2.75rem_1.4fr_1fr_1fr_11rem_5.5rem] gap-4 border-b border-gray-200 px-1 pb-2 text-xs text-gray-500 dark:border-white/[0.07] dark:text-gray-400 md:grid">
           <span></span><span>Conta</span><span class="text-right">Entrou no mês</span><span class="text-right">Saiu no mês</span><span class="text-right">Saldo</span><span></span>
         </div>
+        <template v-for="{ key, entry, account, child } in listRows" :key="key">
+        <!-- Grupo: soma das contas; clicar abre a lista delas -->
         <div
-          v-for="account in filteredAccounts"
-          :key="account.id"
+          v-if="!account"
+          role="button"
+          tabindex="0"
+          :aria-expanded="isGroupOpen(entry)"
+          :aria-label="`Grupo ${entry.name}`"
+          class="grid cursor-pointer grid-cols-[2.75rem_1fr_auto_auto] items-center gap-3 border-b border-gray-100 px-1 py-3.5 transition-colors hover:bg-gray-50 focus-visible:bg-gray-50 focus-visible:outline-none dark:border-white/[0.04] dark:hover:bg-white/[0.03] dark:focus-visible:bg-white/[0.03] md:grid-cols-[2.75rem_1.4fr_1fr_1fr_11rem_5.5rem] md:gap-4"
+          @click="toggleGroup(entry)"
+          @keydown.enter.self="toggleGroup(entry)"
+          @keydown.space.self.prevent="toggleGroup(entry)"
+        >
+          <span class="flex h-11 w-11 items-center justify-center overflow-hidden rounded-xl bg-gray-100 text-base font-bold text-gray-600 dark:bg-white/[0.06] dark:text-gray-200">
+            <InstitutionLogo v-if="groupLogo(entry)" :src="groupLogo(entry)!" class="h-full w-full" />
+            <template v-else>{{ entry.name.charAt(0).toUpperCase() }}</template>
+          </span>
+
+          <div class="min-w-0">
+            <p class="flex min-w-0 items-center gap-1.5">
+              <span class="truncate text-[15px] font-semibold text-gray-900 dark:text-white">{{ entry.name }}</span>
+              <svg class="size-4 shrink-0 text-gray-400 transition-transform motion-reduce:transition-none" :class="{ 'rotate-180': isGroupOpen(entry) }" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true">
+                <path d="M6 9l6 6 6-6" />
+              </svg>
+            </p>
+            <p class="mt-0.5 truncate text-xs text-gray-500 dark:text-gray-400">{{ groupSubtitle(entry.accounts, groupSize(entry.id)) }}</p>
+          </div>
+
+          <span class="hidden text-right text-sm tabular-nums text-green-600 dark:text-green-400 md:block">{{ sumGroup(entry, accountInflow) ? (isBalanceRevealed(entry.id) ? `+ ${formatCurrency(sumGroup(entry, accountInflow))}` : '••••') : '—' }}</span>
+          <span class="hidden text-right text-sm tabular-nums text-red-500 dark:text-red-400 md:block">{{ sumGroup(entry, accountOutflow) ? (isBalanceRevealed(entry.id) ? `− ${formatCurrency(sumGroup(entry, accountOutflow))}` : '••••') : '—' }}</span>
+
+          <span class="flex flex-col items-end">
+            <span class="flex items-center gap-1">
+              <span class="whitespace-nowrap text-[15px] font-semibold tabular-nums sm:text-base" :class="sumGroup(entry, getMonthlyBalance) < 0 ? 'text-red-500 dark:text-red-400' : 'text-gray-900 dark:text-white'">
+                {{ isBalanceRevealed(entry.id) ? formatCurrency(sumGroup(entry, getMonthlyBalance)) : '••••••' }}
+              </span>
+              <button
+                v-if="!showBalances"
+                type="button"
+                class="p-1 text-gray-400 hover:text-gray-600 dark:hover:text-gray-200"
+                :aria-label="isBalanceRevealed(entry.id) ? 'Ocultar saldo' : 'Exibir saldo'"
+                @click.stop="toggleBalanceReveal(entry.id)"
+              >
+                <VIcon :name="isBalanceRevealed(entry.id) ? 'fa-eye' : 'fa-eye-slash'" class="size-3.5" />
+              </button>
+            </span>
+            <span v-if="isBalanceRevealed(entry.id)" class="whitespace-nowrap text-xs text-gray-500 dark:text-gray-400">
+              previsto {{ formatCurrency(sumGroup(entry, getMonthlyProjected)) }}
+            </span>
+          </span>
+
+          <span class="flex min-w-9 justify-end" @click.stop>
+            <DropdownMenu
+              v-role="'finance'"
+              button-class="flex h-9 w-9 items-center justify-center rounded-lg border border-gray-300 text-gray-500 hover:bg-gray-50 hover:text-gray-800 dark:border-gray-700 dark:text-gray-400 dark:hover:bg-gray-800 dark:hover:text-white"
+              menu-class="absolute right-0 top-full mt-1 w-56 bg-white dark:bg-gray-800 rounded-lg shadow-lg border border-gray-200 dark:border-gray-700 z-10 overflow-hidden"
+            >
+              <template #icon>
+                <span class="sr-only">Ações do grupo {{ entry.name }}</span>
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+                  <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 5v.01M12 12v.01M12 19v.01M12 6a1 1 0 110-2 1 1 0 010 2zm0 7a1 1 0 110-2 1 1 0 010 2zm0 7a1 1 0 110-2 1 1 0 010 2z" />
+                </svg>
+              </template>
+              <template #menu>
+                <button
+                  type="button"
+                  class="w-full px-4 py-2.5 text-left text-sm text-gray-700 hover:bg-gray-100 dark:text-gray-300 dark:hover:bg-gray-700"
+                  @click.stop="openGroupModal(entry.group)"
+                >
+                  Editar grupo
+                </button>
+                <button
+                  type="button"
+                  class="w-full px-4 py-2.5 text-left text-sm text-gray-700 hover:bg-gray-100 dark:text-gray-300 dark:hover:bg-gray-700"
+                  @click.stop="ungroup(entry.id)"
+                >
+                  Desfazer grupo
+                  <span class="block text-xs text-gray-500 dark:text-gray-400">As contas continuam na lista</span>
+                </button>
+              </template>
+            </DropdownMenu>
+          </span>
+        </div>
+        <div
+          v-else
           role="button"
           tabindex="0"
           :aria-label="`Detalhes de ${account.name}`"
-          class="grid cursor-pointer grid-cols-[2.75rem_1fr_auto_auto] items-center gap-3 border-b border-gray-100 px-1 py-3.5 transition-colors hover:bg-gray-50 focus-visible:bg-gray-50 focus-visible:outline-none dark:border-white/[0.04] dark:hover:bg-white/[0.03] dark:focus-visible:bg-white/[0.03] md:grid-cols-[2.75rem_1.4fr_1fr_1fr_11rem_5.5rem] md:gap-4"
+          class="grid cursor-pointer grid-cols-[2.75rem_1fr_auto_auto] items-center gap-3 border-b border-gray-100 px-1 transition-colors hover:bg-gray-50 focus-visible:bg-gray-50 focus-visible:outline-none dark:border-white/[0.04] dark:hover:bg-white/[0.03] dark:focus-visible:bg-white/[0.03] md:grid-cols-[2.75rem_1.4fr_1fr_1fr_11rem_5.5rem] md:gap-4"
+          :class="child ? 'bg-gray-50/70 py-2.5 dark:bg-white/[0.02]' : 'py-3.5'"
           @click="openViewModal(account)"
           @keydown.enter="openViewModal(account)"
         >
-          <span class="flex h-11 w-11 items-center justify-center overflow-hidden rounded-xl bg-gray-100 text-base font-bold text-gray-600 dark:bg-white/[0.06] dark:text-gray-200">
+          <span
+            class="flex items-center justify-center overflow-hidden bg-gray-100 font-bold text-gray-600 dark:bg-white/[0.06] dark:text-gray-200"
+            :class="child ? 'relative left-3 h-8 w-8 justify-self-end rounded-lg text-xs' : 'h-11 w-11 rounded-xl text-base'"
+          >
             <InstitutionLogo v-if="account.institutions?.logo_base64" :src="account.institutions.logo_base64" class="h-full w-full" />
             <template v-else>{{ account.name.charAt(0).toUpperCase() }}</template>
           </span>
 
-          <div class="min-w-0">
+          <div class="min-w-0" :class="{ 'pl-3': child }">
             <p class="flex min-w-0 items-center gap-2">
               <span class="truncate text-[15px] font-semibold text-gray-900 dark:text-white">{{ account.name }}</span>
               <span v-if="account.is_default" class="shrink-0 rounded-full bg-brand-500/10 px-2 py-px text-[11px] font-semibold text-brand-700 dark:text-brand-300">Principal</span>
@@ -308,6 +404,7 @@
               </DropdownMenu>
           </span>
         </div>
+        </template>
       </div>
 
       <!-- Nenhuma conta -->
@@ -447,6 +544,18 @@
         </template>
     </BaseModal>
 
+    <AccountGroupModal
+      v-if="currentWorkspace"
+      :show="groupModal.show"
+      :group="groupModal.group"
+      :groups="accountGroups"
+      :accounts="accounts"
+      :balances="accountBalances"
+      :workspace-id="currentWorkspace.id"
+      @close="groupModal.show = false"
+      @saved="handleGroupSaved"
+    />
+
     <!-- Modal de Exclusão -->
     <ConfirmModal
       :show="deleteModal.show"
@@ -473,147 +582,73 @@
         <p class="text-sm text-gray-500 dark:text-gray-400 mt-2">Ela some da lista principal e das opções de nova transação, mas as transações já lançadas continuam intactas. Você pode desarquivar quando quiser.</p>
       </template>
     </ConfirmModal>
-      <!-- Modal de Visualização de Conta -->
-    <BaseModal :show="viewModal.show" size="lg" title="Detalhes da Conta" @close="closeViewModal" :footer-close="false">
-        <div v-if="viewModal.account" class="space-y-4">
-          <!-- Header com Icone e Nome -->
-          <div class="flex items-center gap-3 p-3 bg-gray-50 dark:bg-gray-800/50 rounded-xl">
-            <div class="w-12 h-12 rounded-lg bg-white dark:bg-gray-700 flex items-center justify-center shadow-sm shrink-0">
-               <InstitutionLogo
-                  v-if="viewModal.account.institutions?.logo_base64"
-                  :src="viewModal.account.institutions.logo_base64"
-                  class="h-full w-full rounded-lg"
-                />
-                <svg v-else class="w-6 h-6 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                  <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 10h18M7 15h1m4 0h1m-7 4h12a3 3 0 003-3V8a3 3 0 00-3-3H6a3 3 0 00-3 3v8a3 3 0 003 3z" />
-                </svg>
-            </div>
-            <div>
-              <h2 class="text-lg font-bold text-gray-900 dark:text-white">{{ viewModal.account.name }}</h2>
-              <span class="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium bg-brand-100 text-brand-800 dark:bg-brand-900/30 dark:text-brand-300 mt-0.5">
-                {{ getTypeLabel(viewModal.account.type) }}
-              </span>
+    <!-- Detalhes da conta -->
+    <DetailModal :show="viewModal.show" title="Conta" :actions="viewActions" @close="closeViewModal">
+      <template #object>
+        <div v-if="viewModal.account" class="rounded-2xl p-5 text-white/85" :style="{ backgroundColor: bankColor(viewModal.account.institutions?.slug) }">
+          <div class="flex items-center gap-3">
+            <InstitutionLogo v-if="viewModal.account.institutions?.logo_base64" :src="viewModal.account.institutions.logo_base64" class="size-10 shrink-0 rounded-lg" />
+            <div class="min-w-0">
+              <h3 class="truncate text-lg font-semibold text-white">{{ viewModal.account.name }}</h3>
+              <p class="text-sm">{{ getTypeLabel(viewModal.account.type) }}<template v-if="viewModal.account.is_default"> · principal</template></p>
             </div>
           </div>
-
-          <!-- Grid de Informações Financeiras — um card só, com divisores internos -->
-          <div class="grid grid-cols-2 rounded-xl border border-gray-100 dark:border-gray-800 bg-white dark:bg-gray-800/30">
-            <div class="border-b border-r border-gray-100 dark:border-gray-800 p-3">
-              <p class="text-xs text-gray-500 dark:text-gray-400 mb-0.5">Saldo Atual</p>
-              <div class="flex items-center gap-1.5">
-                <p class="text-base font-bold" :class="accountBalanceColorClassModal(viewModal.account.id)">
-                  {{ isBalanceRevealed(viewModal.account.id) ? formatCurrency(getMonthlyBalance(viewModal.account.id)) : '••••••' }}
-                </p>
-                <button
-                  v-if="!showBalances"
-                  @click.stop="toggleBalanceReveal(viewModal.account.id)"
-                  class="p-0.5 text-gray-400 hover:text-gray-600 dark:hover:text-gray-200 rounded transition-colors"
-                  :title="isBalanceRevealed(viewModal.account.id) ? 'Ocultar saldo' : 'Exibir saldo'"
-                >
-                  <VIcon :name="isBalanceRevealed(viewModal.account.id) ? 'fa-eye' : 'fa-eye-slash'" class="size-3" />
-                </button>
-              </div>
-            </div>
-            <div class="border-b border-gray-100 dark:border-gray-800 p-3">
-              <p class="text-xs text-gray-500 dark:text-gray-400 mb-0.5">Saldo Inicial</p>
-              <p class="text-base font-bold text-gray-900 dark:text-white">
-                 {{ !isBalanceRevealed(viewModal.account.id) ? '••••••' : formatCurrency(
-                    getMonthlyData(viewModal.account.id).saldo_atual - (
-                      getMonthlyData(viewModal.account.id).receitas +
-                      getMonthlyData(viewModal.account.id).transf_creditadas -
-                      getMonthlyData(viewModal.account.id).despesas -
-                      getMonthlyData(viewModal.account.id).transf_debitadas
-                    )
-                  ) }}
-              </p>
-            </div>
-            <div class="border-r border-gray-100 dark:border-gray-800 p-3">
-              <p class="text-xs text-gray-500 dark:text-gray-400 mb-0.5">Receitas (Mês)</p>
-              <p class="text-sm font-semibold text-green-500">
-                {{ isBalanceRevealed(viewModal.account.id) ? formatCurrency(getMonthlyData(viewModal.account.id).receitas) : '••••••' }}
-              </p>
-            </div>
-            <div class="p-3">
-              <p class="text-xs text-gray-500 dark:text-gray-400 mb-0.5">Despesas (Mês)</p>
-              <p class="text-sm font-semibold text-red-500">
-                {{ isBalanceRevealed(viewModal.account.id) ? formatCurrency(getMonthlyData(viewModal.account.id).despesas) : '••••••' }}
-              </p>
-            </div>
+          <div class="mt-6 flex items-center gap-2">
+            <p class="text-[32px] font-bold leading-tight tracking-tight text-white tabular-nums">{{ viewMoney(getMonthlyBalance(viewModal.account.id)) }}</p>
+            <button
+              v-if="!showBalances"
+              type="button"
+              class="flex size-11 items-center justify-center"
+              :aria-label="isBalanceRevealed(viewModal.account.id) ? 'Ocultar saldo' : 'Exibir saldo'"
+              @click="toggleBalanceReveal(viewModal.account.id)"
+            >
+              <VIcon :name="isBalanceRevealed(viewModal.account.id) ? 'fa-eye' : 'fa-eye-slash'" class="size-4" />
+            </button>
           </div>
+          <p v-if="!viewModal.account.archived" class="text-sm">Previsto: {{ viewMoney(getMonthlyProjected(viewModal.account.id)) }}</p>
+        </div>
+      </template>
 
-          <!-- Detalhes Adicionais -->
-          <div class="rounded-xl border border-gray-100 dark:border-gray-800 divide-y divide-gray-100 dark:divide-gray-800">
-            <div v-if="viewModal.account.type === 'checking' && viewModal.account.id" class="flex justify-between items-center px-3 py-2.5">
-              <span class="text-sm text-gray-500 dark:text-gray-400">Limite Cheque Especial</span>
-              <span class="text-sm font-medium text-gray-900 dark:text-white">{{ isBalanceRevealed(viewModal.account.id) ? formatCurrency(viewModal.account.overdraft_limit) : '••••••' }}</span>
+      <template v-if="viewModal.account">
+        <!-- Entrou × saiu no mês escolhido -->
+        <div class="space-y-3.5 text-[15px] tabular-nums">
+          <div v-for="flow in viewFlows" :key="flow.label">
+            <div class="mb-1.5 flex justify-between gap-3">
+              <span class="text-gray-500 dark:text-gray-400">{{ flow.label }}</span>
+              <span :class="flow.text">{{ flow.sign }} {{ viewMoney(flow.value) }}</span>
             </div>
-
-             <div class="flex justify-between items-center px-3 py-2.5">
-              <span class="text-sm text-gray-500 dark:text-gray-400">Conta Padrão</span>
-              <label class="relative inline-flex items-center cursor-pointer">
-                <input
-                  type="checkbox"
-                  :checked="viewModal.account.is_default"
-                  aria-label="Conta padrão"
-                  @change="updateAccountFlag('is_default', ($event.target as HTMLInputElement).checked)"
-                  class="sr-only peer"
-                >
-                <div
-                  class="w-11 h-6 rounded-full transition-colors duration-200 relative peer-focus:outline-none peer-focus:ring-4 peer-focus:ring-brand-300 dark:peer-focus:ring-brand-800 after:content-[''] after:absolute after:top-[2px] after:start-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all dark:border-gray-600"
-                  :class="viewModal.account.is_default ? 'bg-brand-500 after:translate-x-full rtl:after:-translate-x-full after:border-white' : 'bg-gray-200 dark:bg-gray-700'"
-                ></div>
-              </label>
-            </div>
-
-            <div class="flex justify-between items-center px-3 py-2.5">
-              <span class="text-sm text-gray-500 dark:text-gray-400">Excluir dos Totais</span>
-              <label class="relative inline-flex items-center cursor-pointer">
-                <input
-                  type="checkbox"
-                  :checked="viewModal.account.exclude_from_totals"
-                  aria-label="Excluir dos totais"
-                  @change="updateAccountFlag('exclude_from_totals', ($event.target as HTMLInputElement).checked)"
-                  class="sr-only peer"
-                >
-                <div
-                  class="w-11 h-6 rounded-full transition-colors duration-200 relative peer-focus:outline-none peer-focus:ring-4 peer-focus:ring-brand-300 dark:peer-focus:ring-brand-800 after:content-[''] after:absolute after:top-[2px] after:start-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all dark:border-gray-600"
-                  :class="viewModal.account.exclude_from_totals ? 'bg-brand-500 after:translate-x-full rtl:after:-translate-x-full after:border-white' : 'bg-gray-200 dark:bg-gray-700'"
-                ></div>
-              </label>
-            </div>
-          </div>
-
-          <AccountBankDetails
-            v-if="viewModal.account.id && currentWorkspace"
-            :account-id="viewModal.account.id"
-            :workspace-id="currentWorkspace.id"
-            :account-name="viewModal.account.name"
-            :institution-name="viewModal.account.institutions?.name ?? null"
-            :institution-bank-code="viewModal.account.institutions?.bank_code ?? null"
-          />
-
-          <div v-if="viewModal.account.additional_info">
-             <p class="text-xs text-gray-500 dark:text-gray-400 mb-1">Informações Adicionais</p>
-             <div class="p-2.5 bg-gray-50 dark:bg-gray-800/50 rounded-lg text-sm text-gray-700 dark:text-gray-300">
-               {{ viewModal.account.additional_info }}
-             </div>
+            <div class="h-2.5 rounded bg-gray-100 dark:bg-gray-800"><div class="h-full rounded" :class="flow.bar" :style="{ width: `${isBalanceRevealed(viewModal.account.id) ? flow.pct : 0}%` }"></div></div>
           </div>
         </div>
 
-        <template #footer>
-          <div class="flex flex-col sm:flex-row sm:justify-between sm:items-center gap-3">
-            <div class="grid grid-cols-2 sm:flex gap-3">
-              <Button variant="outline" size="sm" icon="cancel" :on-click="closeViewModal">Fechar</Button>
-              <Button v-role="'finance'" variant="danger" size="sm" icon="delete" :on-click="deleteFromViewModal">Excluir</Button>
-            </div>
-
-            <div class="grid grid-cols-2 sm:flex gap-3">
-              <Button variant="outline" size="sm" icon="view" :on-click="() => openStatementModal(viewModal.account)">Ver Extrato</Button>
-              <Button v-role="'finance'" variant="primary" size="sm" icon="edit" :on-click="editFromViewModal">Editar Conta</Button>
-            </div>
+        <dl class="divide-y divide-gray-200 border-y border-gray-200 text-[15px] dark:divide-gray-800 dark:border-gray-800">
+          <div class="flex min-h-12 items-center justify-between gap-4">
+            <dt class="text-gray-500 dark:text-gray-400">Saldo no início do mês</dt>
+            <dd class="tabular-nums text-gray-900 dark:text-white">{{ viewMoney(getMonthlyBalance(viewModal.account.id) - accountInflow(viewModal.account.id) + accountOutflow(viewModal.account.id)) }}</dd>
           </div>
-        </template>
-    </BaseModal>
+          <div v-if="viewModal.account.type === 'checking'" class="flex min-h-12 items-center justify-between gap-4">
+            <dt class="text-gray-500 dark:text-gray-400">Limite do cheque especial</dt>
+            <dd class="tabular-nums text-gray-900 dark:text-white">{{ viewMoney(viewModal.account.overdraft_limit) }}</dd>
+          </div>
+          <div class="flex min-h-12 items-center"><ToggleSwitch class="w-full flex-row-reverse justify-between" label="Conta padrão" :model-value="!!viewModal.account.is_default" :disabled="!canWriteFinance" @update:model-value="updateAccountFlag('is_default', $event)" /></div>
+          <div class="flex min-h-12 items-center"><ToggleSwitch class="w-full flex-row-reverse justify-between" label="Excluir dos totais" :model-value="!!viewModal.account.exclude_from_totals" :disabled="!canWriteFinance" @update:model-value="updateAccountFlag('exclude_from_totals', $event)" /></div>
+        </dl>
+
+        <AccountBankDetails
+          v-if="viewModal.account.id && currentWorkspace"
+          :account-id="viewModal.account.id"
+          :workspace-id="currentWorkspace.id"
+          :account-name="viewModal.account.name"
+          :institution-name="viewModal.account.institutions?.name ?? null"
+          :institution-bank-code="viewModal.account.institutions?.bank_code ?? null"
+        />
+
+        <div v-if="viewModal.account.additional_info">
+          <h3 class="text-sm text-gray-500 dark:text-gray-400">Informações adicionais</h3>
+          <p class="mt-1 whitespace-pre-line break-words text-[15px] text-gray-900 dark:text-white">{{ viewModal.account.additional_info }}</p>
+        </div>
+      </template>
+    </DetailModal>
 
     <!-- Transaction Modal -->
     <Teleport to="body">
@@ -647,6 +682,7 @@
 
 <script setup lang="ts">
 import InstitutionLogo from '@/components/financial/InstitutionLogo.vue';
+import AccountGroupModal from '@/components/financial/AccountGroupModal.vue';
 import AccountBankDetails from '@/components/financial/AccountBankDetails.vue';
 import { ref, computed, onMounted, watch } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
@@ -657,6 +693,9 @@ import CheckboxSingle from '@/components/forms/FormElements/CheckboxSingle.vue';
 import PageCard from '@/components/ui/PageCard.vue';
 import EmptyState from '@/components/ui/EmptyState.vue';
 import BaseModal from '@/components/ui/BaseModal.vue';
+import DetailModal from '@/components/ui/DetailModal.vue';
+import ToggleSwitch from '@/components/ui/ToggleSwitch.vue';
+import type { DetailAction } from '@/components/ui/detailModal';
 import ConfirmModal from '@/components/ui/ConfirmModal.vue';
 import CurrencyInput from '@/components/ui/CurrencyInput.vue';
 import Button from '@/components/ui/Button.vue';
@@ -670,7 +709,10 @@ import MonthCarousel from '@/components/common/MonthCarousel.vue';
 import TransactionModal from '@/components/financial/TransactionModal.vue';
 import BalanceAdjustmentModal, { type BalanceAdjustmentPayload } from '@/components/financial/BalanceAdjustmentModal.vue';
 import { useBalanceVisibility } from '@/composables/useBalanceVisibility';
+import { useWorkspaceRole } from '@/composables/useWorkspaceRole';
+import { bankColor } from '@/utils/bankColors';
 import { restSliceLabel } from '@/utils/chartTheme';
+import { accountsInGroupTotal, buildAccountEntries, groupSubtitle, type AccountEntry, type AccountGroup, type GroupableAccount } from '@/utils/accountGroups';
 import { ArchiveIcon } from '@/icons';
 
 defineOptions({
@@ -695,7 +737,15 @@ const toggleBalanceReveal = (id: string) => {
 };
 
 const loading = ref(false);
+interface AccountRow extends GroupableAccount {
+  type: string;
+  archived: boolean;
+  archived_at: string | null;
+  institutions?: { logo_base64?: string } | null;
+}
+
 const accounts = ref<any[]>([]);
+const accountGroups = ref<AccountGroup[]>([]);
 const institutions = ref<any[]>([]);
 const monthlyBalances = ref<Record<string, any>>({});
 const searchQuery = ref('');
@@ -770,15 +820,6 @@ const getMonthlyData = (accountId: string) => {
 
 const getMonthlyBalance = (accountId: string) => {
   return monthlyBalances.value[accountId]?.saldo_atual ?? 0;
-};
-
-// Mesma lógica, tons -500 pro modal de detalhes (fundo claro, precisa de
-// mais contraste que os cards escuros acima).
-const accountBalanceColorClassModal = (accountId: string) => {
-  const balance = getMonthlyBalance(accountId);
-  if (balance > 0) return 'text-green-500';
-  if (balance < 0) return 'text-red-500';
-  return 'text-gray-900 dark:text-white';
 };
 
 const fetchMonthlyBalances = async () => {
@@ -1146,15 +1187,31 @@ const closeViewModal = () => {
     void router.push('/accounts');
 };
 
-const editFromViewModal = () => {
+const { canWriteFinance } = useWorkspaceRole();
+const viewActions = computed<DetailAction[]>(() => {
   const account = viewModal.value.account;
-  openEditModal(account);
-};
-
-const deleteFromViewModal = () => {
-  const account = viewModal.value.account;
-  confirmDelete(account);
-};
+  if (!account) return [];
+  const statement: DetailAction = { key: 'statement', label: 'Ver extrato', short: 'Extrato', icon: 'view', run: () => openStatementModal(account) };
+  if (!canWriteFinance.value) return [statement];
+  return [
+    { key: 'edit', label: 'Editar', icon: 'edit', tone: 'primary', run: () => openEditModal(account) },
+    statement,
+    ...(account.archived ? [] : [{ key: 'adjust', label: 'Reajustar saldo', short: 'Reajustar', icon: 'adjust' as const, run: () => { closeViewModal(); openAdjustBalanceModal(account); } }]),
+    { key: 'delete', label: 'Excluir', icon: 'delete', tone: 'danger', run: () => confirmDelete(account) },
+  ];
+});
+const viewMoney = (value: number) => (isBalanceRevealed(viewModal.value.account.id) ? formatCurrency(value) : '••••••');
+const viewFlows = computed(() => {
+  const id = viewModal.value.account?.id;
+  if (!id) return [];
+  const inflow = accountInflow(id);
+  const outflow = accountOutflow(id);
+  const max = Math.max(inflow, outflow, 1);
+  return [
+    { label: 'Entrou no mês', sign: '+', value: inflow, pct: (inflow / max) * 100, text: 'text-green-700 dark:text-green-400', bar: 'bg-green-500' },
+    { label: 'Saiu no mês', sign: '−', value: outflow, pct: (outflow / max) * 100, text: 'text-red-600 dark:text-red-400', bar: 'bg-red-500' },
+  ];
+});
 
 // Estados para dropdown customizado de instituições
 const showInstitutionDropdown = ref(false);
@@ -1172,11 +1229,67 @@ const filteredAccounts = computed(() => {
   // Filtro por busca
   if (searchQuery.value) {
     const query = searchQuery.value.toLowerCase();
-    result = result.filter(acc => acc.name.toLowerCase().includes(query));
+    result = result.filter(acc => acc.name.toLowerCase().includes(query) || groupNameMatches(acc.group_id, query));
   }
 
   return result;
 });
+
+const groupNameMatches = (groupId: string | null, query: string) =>
+  !!accountGroups.value.find(g => g.id === groupId)?.name.toLowerCase().includes(query);
+
+// Grupos: arquivadas aparecem sempre soltas.
+const accountEntries = computed(() => buildAccountEntries<AccountRow>(filteredAccounts.value, statusFilter.value === 'archived' ? [] : accountGroups.value));
+const groupIds = computed(() => accountEntries.value.filter(e => e.group).map(e => e.id));
+const openGroups = ref<string[]>([]);
+// Busca que achou a conta (e não o nome do grupo) abre o grupo sozinha.
+const isGroupOpen = (entry: AccountEntry<AccountRow>) =>
+  openGroups.value.includes(entry.id) || (!!searchQuery.value && !groupNameMatches(entry.id, searchQuery.value.toLowerCase()));
+const allGroupsOpen = computed(() => groupIds.value.every(id => openGroups.value.includes(id)));
+const toggleGroup = ({ id }: AccountEntry<AccountRow>) => {
+  openGroups.value = openGroups.value.includes(id) ? openGroups.value.filter(g => g !== id) : [...openGroups.value, id];
+};
+const toggleAllGroups = () => {
+  openGroups.value = allGroupsOpen.value ? [] : [...groupIds.value];
+};
+
+const listRows = computed(() => accountEntries.value.flatMap(entry => {
+  const children = !entry.group || isGroupOpen(entry) ? entry.accounts : [];
+  return [
+    ...(entry.group ? [{ key: `group-${entry.id}`, entry, account: null, child: false }] : []),
+    ...children.map(account => ({ key: account.id, entry, account, child: !!entry.group })),
+  ];
+}));
+
+const groupSize = (groupId: string) => accounts.value.filter(a => a.group_id === groupId).length;
+const groupLogo = (entry: AccountEntry<AccountRow>) => entry.accounts.find(a => a.institutions?.logo_base64)?.institutions?.logo_base64;
+const sumGroup = (entry: AccountEntry<AccountRow>, fn: (id: string) => number) =>
+  accountsInGroupTotal(entry.accounts).reduce((sum, a) => sum + fn(a.id), 0);
+
+const groupModal = ref<{ show: boolean; group: AccountGroup | null }>({ show: false, group: null });
+const accountBalances = computed(() => Object.fromEntries(accounts.value.map(a => [a.id, getMonthlyBalance(a.id)])));
+
+const openGroupModal = (group: AccountGroup | null) => {
+  // O formulário lista as contas ativas; a lista de arquivadas não serve.
+  statusFilter.value = 'active';
+  groupModal.value = { show: true, group };
+};
+
+const handleGroupSaved = async (id: string) => {
+  groupModal.value.show = false;
+  if (!openGroups.value.includes(id)) openGroups.value.push(id);
+  await fetchAccounts();
+};
+
+const ungroup = async (id: string) => {
+  const { error } = await supabase.from('account_groups').delete().eq('id', id);
+  if (error) {
+    console.error('Erro ao desfazer grupo:', error);
+    showError('Erro ao desfazer grupo. Tente novamente.');
+    return;
+  }
+  await fetchAccounts();
+};
 
 const toggleFilter = (type: string) => {
   const index = activeFilters.value.indexOf(type);
@@ -1212,11 +1325,11 @@ const totalInflow = computed(() => sumAccounts(accountInflow));
 const totalOutflow = computed(() => sumAccounts(accountOutflow));
 const totalStart = computed(() => totalBalance.value - totalInflow.value + totalOutflow.value);
 
-// "Onde está o dinheiro": as 3 contas com mais saldo + "Demais (N)".
+// "Onde está o dinheiro": as 3 contas (ou grupos) com mais saldo + "Demais (N)".
 const SLICE_COLORS = ['#34d399', '#60a5fa', '#c084fc'];
 const balanceSlices = computed(() => {
-  const positive = accountsInTotals.value
-    .map(a => ({ id: a.id, name: a.name, value: getMonthlyBalance(a.id) }))
+  const positive = buildAccountEntries<AccountRow>(accountsInTotals.value, accountGroups.value)
+    .map(e => ({ id: e.id, name: e.name, value: e.accounts.reduce((sum, a) => sum + getMonthlyBalance(a.id), 0) }))
     .filter(a => a.value > 0)
     .sort((a, b) => b.value - a.value);
   const total = positive.reduce((sum, a) => sum + a.value, 0);
@@ -1305,7 +1418,11 @@ const fetchAccounts = async () => {
 
   loading.value = true;
   try {
-    const { data: accountsData, error: accountsError } = await supabase
+    const groupsQuery = supabase
+      .from('account_groups')
+      .select('id, name')
+      .eq('workspace_id', currentWorkspace.value.id);
+    const accountsQuery = supabase
       .from('accounts')
       .select(`
         *,
@@ -1320,8 +1437,13 @@ const fetchAccounts = async () => {
       .eq('archived', statusFilter.value === 'archived')
       .order('is_default', { ascending: false })
       .order('name', { ascending: true });
+    const [{ data: groupsData, error: groupsError }, { data: accountsData, error: accountsError }] =
+      await Promise.all([groupsQuery, accountsQuery]);
 
     if (accountsError) throw accountsError;
+    // Sem os grupos a tela ainda serve: as contas aparecem soltas.
+    if (groupsError) console.error('Erro ao buscar grupos de contas:', groupsError);
+    accountGroups.value = groupsData ?? [];
 
     // Collect initial transaction IDs
     const transactionIds = accountsData

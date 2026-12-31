@@ -109,7 +109,7 @@
 
       <!-- Coluna lateral -->
       <aside class="flex min-w-0 flex-col gap-7">
-        <section aria-label="Resultado do mês" class="flex flex-col gap-2 rounded-2xl bg-gray-50 p-4 dark:bg-white/[0.03]">
+        <section aria-label="Resultado do mês" class="flex flex-col gap-2 rounded-2xl border border-gray-200 bg-white p-4 dark:border-transparent dark:bg-white/[0.03]">
           <span class="text-sm text-gray-500 dark:text-gray-400">Resultado do mês</span>
           <span class="-mt-1.5 text-xs text-gray-400 dark:text-gray-500">Cartão pelo vencimento da fatura</span>
           <span class="text-2xl font-semibold tabular-nums" :class="monthResult >= 0 ? 'text-emerald-600 dark:text-emerald-400' : 'text-red-600 dark:text-red-400'">

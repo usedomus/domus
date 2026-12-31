@@ -43,6 +43,7 @@ erDiagram
 |---|---|
 | `institutions` | Catálogo de bancos (`slug`, `name`, `logo_base64`). Leitura/escrita liberada a qualquer autenticado (catálogo compartilhado, não por workspace). |
 | `accounts` | Contas: `checking`, `investment`, `cash`. `is_default` exclusivo por workspace (trigger). `initial_balance_transaction_id` linka à transação que registra o saldo inicial. |
+| `account_groups` | Grupos de contas da tela Contas (só organizam a lista). `accounts.group_id` aponta para o grupo, com FK composta que exige o mesmo espaço; apagar o grupo solta as contas. RLS: leitura do membro, escrita de quem mexe em finanças. Criar/editar pela RPC `save_account_group` (grupo e contas numa transação). |
 | `credit_cards` | Cartões: `closing_day`/`due_day` (fechamento estático) ou `is_closing_date_dynamic` + `closing_days_buffer` (fechamento relativo ao vencimento). `is_main` exclusivo por workspace (trigger). `adjust_due_date_to_business_day` empurra vencimento em fim de semana pro próximo dia útil. |
 
 ### Movimentações

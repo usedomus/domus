@@ -7,7 +7,7 @@
     class="flex h-10 items-center justify-center gap-2 rounded-lg border text-sm font-medium transition-colors max-sm:h-11 max-sm:w-11 sm:px-3.5"
     :class="active
       ? 'border-brand-500 bg-brand-500/10 text-brand-600 dark:text-brand-400'
-      : 'border-gray-300 text-gray-700 hover:bg-gray-50 dark:border-gray-700 dark:text-gray-300 dark:hover:bg-gray-800'"
+      : 'border-gray-300 bg-white text-gray-700 hover:bg-gray-50 dark:border-gray-700 dark:bg-transparent dark:text-gray-300 dark:hover:bg-gray-800'"
     :aria-pressed="active"
     :aria-label="active ? 'Voltar para os itens em aberto' : `Ver arquivados (${count})`"
     @click="$emit('toggle')"

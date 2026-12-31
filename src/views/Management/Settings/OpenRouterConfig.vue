@@ -173,21 +173,21 @@
       <PageCard title="Como obter a chave do OpenRouter">
         <ol class="space-y-4">
           <li class="flex gap-3">
-            <span class="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-brand-500 text-xs font-semibold text-white">1</span>
+            <span class="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-brand-500 text-xs font-semibold text-gray-950">1</span>
             <p class="text-sm text-gray-600 dark:text-gray-300">
               <strong>Crie uma conta na OpenRouter</strong> em
               <a href="https://openrouter.ai" target="_blank" rel="noopener noreferrer" class="font-medium text-brand-500 hover:underline">openrouter.ai</a>.
             </p>
           </li>
           <li class="flex gap-3">
-            <span class="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-brand-500 text-xs font-semibold text-white">2</span>
+            <span class="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-brand-500 text-xs font-semibold text-gray-950">2</span>
             <p class="text-sm text-gray-600 dark:text-gray-300">
               <strong>Adicione créditos (recomendado)</strong> em
               <a href="https://openrouter.ai/settings/credits" target="_blank" rel="noopener noreferrer" class="font-medium text-brand-500 hover:underline">Settings → Credits</a> — libera limites maiores.
             </p>
           </li>
           <li class="flex gap-3">
-            <span class="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-brand-500 text-xs font-semibold text-white">3</span>
+            <span class="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-brand-500 text-xs font-semibold text-gray-950">3</span>
             <p class="text-sm text-gray-600 dark:text-gray-300">
               <strong>Crie uma chave</strong> em
               <a href="https://openrouter.ai/keys" target="_blank" rel="noopener noreferrer" class="font-medium text-brand-500 hover:underline">openrouter.ai/keys</a> e cole no cartão OpenRouter acima.

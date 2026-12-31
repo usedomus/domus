@@ -69,7 +69,7 @@
             >
                 <svg class="w-4 h-4 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 4a1 1 0 011-1h16a1 1 0 01.8 1.6l-6.3 8.4v5.5a1 1 0 01-1.45.9l-4-2A1 1 0 018 16.5v-3.5L1.7 4.6A1 1 0 013 4z"></path></svg>
                 <span class="hidden sm:inline">Filtros</span>
-                <span v-if="activeFiltersCount" class="bg-brand-500 text-white text-[10px] px-1.5 py-0.5 rounded-full font-bold">
+                <span v-if="activeFiltersCount" class="bg-brand-500 text-gray-950 text-[10px] px-1.5 py-0.5 rounded-full font-bold">
                     {{ activeFiltersCount }}
                 </span>
             </button>

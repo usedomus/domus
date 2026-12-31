@@ -1,356 +1,200 @@
 <template>
-  <BaseModal
-    :show="show"
-    size="lg"
-    z-index-class="z-[100010]"
-    :footer-close="false"
-    @close="$emit('close')"
-  >
-    <!-- Cabeçalho no padrão EntityDetailModal: ícone da categoria + título + subtítulo -->
-    <template #header>
-      <div v-if="transaction" class="flex items-center gap-3 min-w-0">
-        <div class="w-11 h-11 rounded-full flex items-center justify-center shrink-0" :style="iconBgStyle">
-          <VIcon v-if="transaction.categories?.icon_slug" :name="transaction.categories.icon_slug" class="w-5 h-5" :style="{ color: accentColor }" />
-          <VIcon v-else-if="transaction.type === 'transfer'" name="fa-exchange-alt" class="w-5 h-5" :style="{ color: accentColor }" />
-          <VIcon v-else name="fa-tag" class="w-5 h-5" :style="{ color: accentColor }" />
+  <DetailModal :show="show" :title="kindLabel" :actions="actions" z-index-class="z-[100010]" @close="$emit('close')">
+    <!-- Recibo: topo na cor do tipo, dados na parte clara -->
+    <template #object>
+      <div v-if="transaction">
+        <div class="rounded-t-xl px-5 pb-5 pt-5" :class="receiptTone">
+          <h3 class="break-words text-[17px] font-medium leading-snug">{{ transaction.merchant_name || transaction.description || 'Sem descrição' }}</h3>
+          <p class="font-bold leading-tight tracking-tight text-white tabular-nums" :class="formattedAmount.length > 14 ? 'text-3xl sm:text-2xl' : 'text-[40px] sm:text-[32px]'">{{ formattedAmount }}</p>
+          <p v-if="Number(transaction.fees)" class="mt-1 text-sm">
+            {{ formatBRL(Math.abs(Number(transaction.amount))) }} + {{ formatBRL(Math.abs(Number(transaction.fees))) }} de juros/multa
+          </p>
+          <p class="mt-1 flex items-center gap-1.5 text-[15px] font-medium">
+            <ActionIcon :name="transaction.done ? 'save' : 'pending'" />{{ statusLabel }}
+          </p>
+          <div v-if="transaction.installment_number && transaction.installment_total" class="mt-4">
+            <!-- Um segmento por parcela; muitas parcelas viram barra contínua -->
+            <div v-if="transaction.installment_total <= 24" class="flex gap-[3px]" aria-hidden="true">
+              <span v-for="n in transaction.installment_total" :key="n" class="h-2.5 flex-1 rounded-sm" :class="n <= transaction.installment_number ? 'bg-white' : 'bg-black/30'"></span>
+            </div>
+            <div v-else class="h-2.5 overflow-hidden rounded bg-black/30" aria-hidden="true">
+              <div class="h-full rounded bg-white" :style="{ width: `${Math.round((transaction.installment_number / transaction.installment_total) * 100)}%` }"></div>
+            </div>
+            <p class="mt-2 flex flex-wrap justify-between gap-x-3 text-sm">
+              <span>Parcela {{ transaction.installment_number }} de {{ transaction.installment_total }}</span>
+              <span v-if="remainingInstallments > 0">Faltam {{ formatBRL(remainingInstallments * Math.abs(Number(transaction.amount))) }}</span>
+              <span v-else>Última parcela</span>
+            </p>
+          </div>
         </div>
-        <div class="min-w-0">
-          <h3 class="text-lg font-semibold text-gray-800 dark:text-white/90 truncate">
-            {{ transaction.merchant_name || transaction.description || 'Sem descrição' }}
-          </h3>
-          <p class="text-xs text-gray-400 truncate">{{ headerSubtitle }}</p>
-        </div>
+        <dl class="border-t-2 border-dashed border-zinc-400 bg-zinc-100 px-5 py-3 text-sm text-zinc-900">
+          <template v-if="transaction.type === 'transfer'">
+            <div :class="ROW"><dt :class="TERM">Saiu de</dt><dd :class="VALUE">{{ transferLegs.origin?.accounts?.name || '—' }}</dd></div>
+            <div :class="ROW"><dt :class="TERM">Entrou em</dt><dd :class="VALUE">{{ transferLegs.destination?.accounts?.name || '—' }}</dd></div>
+          </template>
+          <template v-else>
+            <div :class="ROW">
+              <dt :class="TERM">{{ transaction.credit_card_id ? 'Cartão' : 'Conta' }}</dt>
+              <dd :class="VALUE">
+                <SourceLabel v-if="transaction.credit_card_id" kind="card" class="flex-wrap justify-end" :id="transaction.credit_card_id" :fallback-name="transaction.credit_cards?.name" />
+                <SourceLabel v-else kind="account" :id="transaction.account_id" :fallback-name="transaction.accounts?.name" />
+              </dd>
+            </div>
+            <div v-if="transaction.invoices" :class="ROW"><dt :class="TERM">Fatura</dt><dd :class="VALUE">{{ invoiceLabel }}</dd></div>
+            <div :class="ROW"><dt :class="TERM">Categoria</dt><dd :class="VALUE">{{ transaction.categories?.name || 'Sem categoria' }}</dd></div>
+          </template>
+          <!-- No desktop as datas ficam na linha do tempo -->
+          <div v-for="step in timeline.slice(transaction.credit_card_id ? 0 : 1)" :key="step.label" :class="[ROW, 'sm:hidden']"><dt :class="TERM">{{ step.label }}</dt><dd :class="VALUE">{{ step.value }}</dd></div>
+          <div v-if="transaction.transaction_tags?.length" :class="ROW">
+            <dt :class="TERM">Tags</dt>
+            <dd class="flex flex-wrap justify-end gap-x-3 gap-y-1 font-medium">
+              <span v-for="tagRel in transaction.transaction_tags" :key="tagRel.tags.id" class="inline-flex items-center gap-1.5">
+                <span class="size-2 rounded-full" :style="{ backgroundColor: tagRel.tags.color || '#64748b' }"></span>{{ tagRel.tags.name }}
+              </span>
+            </dd>
+          </div>
+        </dl>
+        <!-- Borda serrilhada do papel -->
+        <div class="h-2.5" style="background: radial-gradient(circle at 7px 11px, transparent 6px, var(--color-zinc-100) 6.5px) 0 0 / 14px 10px repeat-x" aria-hidden="true"></div>
       </div>
     </template>
-    <template #headerActions>
-      <button
-        type="button"
-        class="w-10 h-10 flex items-center justify-center rounded-lg text-gray-400 hover:text-gray-600 dark:hover:text-gray-200"
-        aria-label="Fechar"
-        @click="$emit('close')"
-      >
-        <VIcon name="md-close" class="w-5 h-5" />
-      </button>
-    </template>
 
-    <template #subheader>
-      <div class="flex items-center gap-1 border-b border-gray-100 dark:border-gray-800 overflow-x-auto">
-        <button
-          v-for="tab in tabs"
-          :key="tab.key"
-          type="button"
-          class="px-3 py-2 text-sm font-medium border-b-2 -mb-px whitespace-nowrap transition-colors"
-          :class="activeTab === tab.key
-            ? 'border-brand-500 text-brand-600 dark:text-brand-400'
-            : 'border-transparent text-gray-500 hover:text-gray-700 dark:text-gray-400 dark:hover:text-gray-200'"
-          @click="activeTab = tab.key"
-        >
-          {{ tab.label }}<span v-if="tab.count !== undefined" class="ml-1 text-xs text-gray-400">({{ tab.count }})</span>
+    <template v-if="transaction">
+      <ol class="hidden gap-2 sm:grid" :style="{ gridTemplateColumns: `repeat(${timeline.length}, minmax(0, 1fr))` }">
+        <li v-for="step in timeline" :key="step.label" class="border-t-[3px] pt-2.5" :class="step.highlight ? highlightBorder : 'border-gray-300 dark:border-gray-600'">
+          <p class="text-[15px] text-gray-900 dark:text-white">{{ step.label }}</p>
+          <p class="text-sm text-gray-500 dark:text-gray-400">{{ step.value }}</p>
+        </li>
+      </ol>
+
+      <!-- Transferência: de → para, com a outra ponta -->
+      <div v-if="transaction.type === 'transfer'" class="space-y-3">
+        <div class="hidden grid-cols-[1fr_auto_1fr] items-center gap-3 sm:grid">
+          <div class="min-w-0 rounded-xl bg-gray-100 p-4 dark:bg-gray-800/60">
+            <p class="text-sm text-gray-500 dark:text-gray-400">Saiu de</p>
+            <p class="font-medium text-gray-900 dark:text-white"><SourceLabel kind="account" :id="transferLegs.origin?.account_id" :fallback-name="transferLegs.origin?.accounts?.name" /></p>
+            <p class="mt-1.5 text-sm text-red-600 dark:text-red-400">−{{ formatBRL(Math.abs(Number(transaction.amount))) }}</p>
+          </div>
+          <svg class="size-5 text-indigo-500 dark:text-indigo-300" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M5 12h14m-6-6 6 6-6 6" /></svg>
+          <div class="min-w-0 rounded-xl bg-gray-100 p-4 dark:bg-gray-800/60">
+            <p class="text-sm text-gray-500 dark:text-gray-400">Entrou em</p>
+            <p class="font-medium text-gray-900 dark:text-white"><SourceLabel kind="account" :id="transferLegs.destination?.account_id" :fallback-name="transferLegs.destination?.accounts?.name" /></p>
+            <p class="mt-1.5 text-sm text-emerald-700 dark:text-emerald-400">+{{ formatBRL(Math.abs(Number(transaction.amount))) }}</p>
+          </div>
+        </div>
+        <button v-if="siblingTransaction" type="button" class="min-h-11 text-left text-[15px] text-brand-700 hover:underline dark:text-brand-300" @click="switchToSibling">
+          Ver a {{ Number(transaction.amount) < 0 ? 'entrada' : 'saída' }}{{ siblingTransaction.accounts?.name ? ` em ${siblingTransaction.accounts.name}` : '' }}
         </button>
       </div>
-    </template>
 
-    <div v-if="transaction" class="pt-4">
-      <!-- ─── Detalhes ─── -->
-      <div v-show="activeTab === 'details'" class="space-y-5">
-        <div class="flex items-start justify-between gap-4">
-          <div>
-            <p class="text-[11px] text-gray-400 uppercase tracking-wider">{{ transaction.installment_number ? 'Valor da parcela' : 'Valor' }}</p>
-            <p class="text-3xl font-bold leading-tight" :class="amountColor">{{ formattedAmount }}</p>
-            <p v-if="Number(transaction.fees)" class="text-xs text-gray-500 dark:text-gray-400 mt-1">
-              {{ formatBRL(Math.abs(Number(transaction.amount))) }} + {{ formatBRL(Math.abs(Number(transaction.fees))) }} de juros/multa
-            </p>
-          </div>
-          <button v-role="'finance'"
-            type="button"
-            :disabled="togglingDone"
-            class="shrink-0 h-9 px-3.5 rounded-full border text-xs font-semibold inline-flex items-center gap-1.5 transition-opacity disabled:opacity-50 disabled:cursor-wait"
-            :class="transaction.done
-              ? 'border-emerald-500/40 bg-emerald-500/10 text-emerald-600 dark:text-emerald-400'
-              : 'border-gray-300 dark:border-gray-700 bg-gray-100 dark:bg-gray-800 text-gray-600 dark:text-gray-300'"
-            :title="transaction.done ? 'Clique para voltar como pendente' : 'Clique para efetivar hoje'"
-            @click="toggleDone"
-          >
-            <VIcon :name="transaction.done ? 'md-check' : 'md-schedule'" class="w-3 h-3" />
-            {{ transaction.done ? 'Efetivada' : 'Pendente' }}
-          </button>
-        </div>
-
-        <!-- Transferência: fluxo saiu de → entrou em -->
-        <div v-if="transaction.type === 'transfer'" class="space-y-2">
-          <div class="grid grid-cols-[1fr_auto_1fr] items-center gap-2">
-            <div class="rounded-xl border border-gray-200 dark:border-gray-800 bg-gray-50 dark:bg-gray-800/50 p-3 space-y-1.5 min-w-0">
-              <p class="text-[11px] text-gray-400 uppercase tracking-wider">Saiu de</p>
-              <p class="text-sm font-medium text-gray-900 dark:text-white"><SourceLabel kind="account" :id="transferLegs.origin?.account_id" :fallback-name="transferLegs.origin?.accounts?.name" /></p>
-              <p class="text-sm font-semibold text-red-500">−{{ formatBRL(Math.abs(Number(transaction.amount))) }}</p>
-            </div>
-            <svg class="w-5 h-5 text-brand-500" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M5 12h14m-6-6 6 6-6 6" /></svg>
-            <div class="rounded-xl border border-gray-200 dark:border-gray-800 bg-gray-50 dark:bg-gray-800/50 p-3 space-y-1.5 min-w-0">
-              <p class="text-[11px] text-gray-400 uppercase tracking-wider">Entrou em</p>
-              <p class="text-sm font-medium text-gray-900 dark:text-white"><SourceLabel kind="account" :id="transferLegs.destination?.account_id" :fallback-name="transferLegs.destination?.accounts?.name" /></p>
-              <p class="text-sm font-semibold text-emerald-500">+{{ formatBRL(Math.abs(Number(transaction.amount))) }}</p>
-            </div>
-          </div>
-          <p v-if="siblingTransaction" class="text-xs text-gray-500 dark:text-gray-400">
-            Você está vendo a {{ Number(transaction.amount) < 0 ? 'saída' : 'entrada' }}.
-            <button type="button" class="inline-flex items-center gap-1.5 text-brand-600 dark:text-brand-400 hover:underline" @click="switchToSibling"><ActionIcon name="external" size="sm" />
-              Abrir a {{ Number(transaction.amount) < 0 ? 'entrada' : 'saída' }}
-            </button>
+      <!-- Comentário do Cato -->
+      <div v-else class="flex items-start gap-3">
+        <span class="flex size-8 shrink-0 items-center justify-center rounded-full bg-indigo-900 text-sm font-bold text-indigo-100" aria-hidden="true">C</span>
+        <div class="min-w-0 flex-1 pt-1 text-[15px] leading-relaxed text-gray-700 dark:text-gray-200">
+          <p v-if="insightLoading" class="flex items-center gap-2 text-gray-500 dark:text-gray-400"><VIcon name="fa-spinner" class="size-3.5 animate-spin" /> Cato analisando…</p>
+          <template v-else-if="insight">
+            <p><strong class="font-semibold text-gray-900 dark:text-white">Cato:</strong> {{ insight }}</p>
+            <button v-if="hasOpenRouterKey !== false" type="button" class="min-h-9 text-sm text-gray-500 hover:underline dark:text-gray-400" @click="requestInsight(true)">Gerar de novo</button>
+          </template>
+          <p v-else-if="hasOpenRouterKey === false" class="text-gray-500 dark:text-gray-400">
+            Configure a chave de IA para o Cato comentar suas transações.
+            <RouterLink to="/settings/openrouter" class="text-brand-700 hover:underline dark:text-brand-300">Configurar</RouterLink>
           </p>
+          <p v-else class="text-gray-500 dark:text-gray-400">{{ insightError || 'O Cato ainda não comentou esta transação.' }}</p>
         </div>
+      </div>
 
-        <!-- Parcelamento -->
-        <div v-if="transaction.installment_number && transaction.installment_total" class="rounded-xl border border-gray-200 dark:border-gray-800 bg-gray-50 dark:bg-gray-800/50 p-3 space-y-2">
-          <div class="flex items-baseline justify-between">
-            <p class="text-[11px] text-gray-400 uppercase tracking-wider">Parcelamento</p>
-            <span class="text-sm font-semibold text-gray-900 dark:text-white">{{ transaction.installment_number }} de {{ transaction.installment_total }}</span>
+      <div v-if="transaction.notes">
+        <h3 class="text-sm text-gray-500 dark:text-gray-400">Observações</h3>
+        <p class="mt-1 whitespace-pre-line break-words text-[15px] text-gray-900 dark:text-white">{{ transaction.notes }}</p>
+      </div>
+
+      <div class="divide-y divide-gray-200 border-y border-gray-200 dark:divide-gray-800 dark:border-gray-800">
+        <!-- Comprovante -->
+        <details v-if="transaction.receipt_url" class="group">
+          <summary :class="SUMMARY">Comprovante <span :class="CHEVRON" aria-hidden="true"><ActionIcon name="next" /></span></summary>
+          <div class="space-y-3 pb-4">
+            <a v-if="receiptSignedUrl && !isReceiptPdf" :href="receiptSignedUrl" target="_blank" rel="noopener noreferrer" class="block overflow-hidden rounded-xl bg-gray-100 dark:bg-gray-800">
+              <img :src="receiptSignedUrl" alt="Comprovante" class="max-h-[60vh] w-full object-contain" />
+            </a>
+            <iframe v-else-if="receiptSignedUrl" :src="receiptSignedUrl" title="Comprovante em PDF" class="h-[60vh] w-full rounded-xl"></iframe>
+            <p v-else class="text-sm text-gray-500 dark:text-gray-400">Carregando comprovante...</p>
+            <a v-if="receiptSignedUrl" :href="receiptSignedUrl" target="_blank" rel="noopener noreferrer" class="inline-flex text-sm font-medium text-brand-700 hover:underline dark:text-brand-300">Abrir em tela cheia</a>
           </div>
-          <div class="h-2 rounded bg-gray-200 dark:bg-gray-700 overflow-hidden">
-            <div class="h-full rounded bg-brand-500" :style="{ width: `${Math.round((transaction.installment_number / transaction.installment_total) * 100)}%` }"></div>
-          </div>
-          <p class="text-xs text-gray-500 dark:text-gray-400">
-            <template v-if="remainingInstallments > 0">
-              Faltam {{ remainingInstallments }} {{ remainingInstallments === 1 ? 'parcela' : 'parcelas' }} · {{ formatBRL(remainingInstallments * Math.abs(Number(transaction.amount))) }}
+        </details>
+
+        <!-- Parcelas / recorrência -->
+        <details v-if="seriesId" class="group">
+          <summary :class="SUMMARY">
+            <span>{{ series?.kind === 'fixed' ? 'Recorrência' : 'Parcelas' }}<span v-if="seriesRows.length" class="ml-1.5 text-gray-500 dark:text-gray-400">{{ seriesRows.length }}</span></span>
+            <span :class="CHEVRON" aria-hidden="true"><ActionIcon name="next" /></span>
+          </summary>
+          <div class="space-y-4 pb-4">
+            <VIcon v-if="seriesLoading" name="fa-spinner" class="mx-auto size-5 animate-spin text-gray-400" />
+            <template v-else>
+              <dl class="text-sm">
+                <div :class="ROW"><dt :class="MUTED">Tipo</dt><dd :class="STRONG">{{ seriesKindLabel }}</dd></div>
+                <div :class="ROW"><dt :class="MUTED">{{ series?.kind === 'fixed' ? 'Por mês' : 'Total da compra' }}</dt><dd :class="STRONG">{{ formatBRL(seriesPurchaseTotal) }}</dd></div>
+                <div :class="ROW"><dt :class="MUTED">No Domus</dt><dd :class="STRONG">{{ seriesInDomusLabel }}</dd></div>
+                <div :class="ROW"><dt :class="MUTED">Efetivado</dt><dd :class="STRONG">{{ formatBRL(seriesDone) }} ({{ seriesDonePct }}%)</dd></div>
+                <div :class="ROW"><dt :class="MUTED">Pendente</dt><dd :class="STRONG">{{ formatBRL(seriesPending) }}</dd></div>
+              </dl>
+              <ul>
+                <li v-for="row in seriesRows" :key="row.id" class="flex items-center justify-between gap-3 rounded-lg px-3 py-2 text-sm" :class="{ 'bg-brand-500/10': row.id === transaction.id }">
+                  <div class="min-w-0">
+                    <p class="text-gray-900 dark:text-white">
+                      {{ series?.kind === 'fixed' ? 'Ocorrência' : 'Parcela' }} {{ occurrenceLabel(row.installment_number, row.installment_total) }}<span v-if="row.id === transaction.id" class="text-gray-500 dark:text-gray-400"> · esta</span>
+                    </p>
+                    <p class="text-xs text-gray-500 dark:text-gray-400">
+                      {{ formatDay(row.due_date || row.date) }}<span v-if="row.invoices && row.invoices.status !== 'open'"> · fatura {{ row.invoices.status === 'paid' ? 'paga' : 'fechada' }}</span>
+                    </p>
+                  </div>
+                  <div class="shrink-0 text-right tabular-nums">
+                    <p class="text-gray-900 dark:text-white">{{ formatBRL(Math.abs(Number(row.amount))) }}</p>
+                    <p class="text-xs" :class="row.done ? 'text-emerald-700 dark:text-emerald-400' : 'text-gray-500 dark:text-gray-400'">{{ row.done ? 'Efetivada' : 'Pendente' }}</p>
+                  </div>
+                </li>
+              </ul>
+              <RouterLink :to="`/transactions/series/${seriesId}`" class="inline-flex text-sm font-medium text-brand-700 hover:underline dark:text-brand-300" @click="emit('close')">Abrir série completa</RouterLink>
             </template>
-            <template v-else>Última parcela</template>
-          </p>
-        </div>
+          </div>
+        </details>
 
-        <!-- Datas e autor -->
-        <div class="grid grid-cols-2 gap-2.5">
-          <div class="rounded-xl border border-gray-200 dark:border-gray-800 bg-gray-50 dark:bg-gray-800/50 p-3">
-            <p class="text-[11px] text-gray-400 uppercase tracking-wider">Efetivação</p>
-            <p class="text-sm font-medium text-gray-900 dark:text-white mt-1">{{ formatDay(transaction.date) }}</p>
-          </div>
-          <div class="rounded-xl border border-gray-200 dark:border-gray-800 bg-gray-50 dark:bg-gray-800/50 p-3">
-            <p class="text-[11px] text-gray-400 uppercase tracking-wider">Vencimento</p>
-            <p class="text-sm font-medium text-gray-900 dark:text-white mt-1">{{ transaction.due_date ? formatDay(transaction.due_date) : '—' }}</p>
-          </div>
-          <div class="rounded-xl border border-gray-200 dark:border-gray-800 bg-gray-50 dark:bg-gray-800/50 p-3">
-            <p class="text-[11px] text-gray-400 uppercase tracking-wider">Lançada em</p>
-            <p class="text-sm font-medium text-gray-900 dark:text-white mt-1">
-              {{ formatLaunch(transaction.created_at).day }} <span class="text-gray-400">às {{ formatLaunch(transaction.created_at).time }}</span>
-            </p>
-          </div>
-          <div class="rounded-xl border border-gray-200 dark:border-gray-800 bg-gray-50 dark:bg-gray-800/50 p-3 min-w-0">
-            <p class="text-[11px] text-gray-400 uppercase tracking-wider">Criada por</p>
-            <p class="text-sm font-medium text-gray-900 dark:text-white mt-1 min-w-0"><TransactionCreator :user-id="transaction.created_by" /></p>
-          </div>
-        </div>
-
-        <!-- Origem (conta ou cartão + fatura) -->
-        <div v-if="transaction.type !== 'transfer'" class="space-y-2">
-          <p class="text-[11px] text-gray-400 uppercase tracking-wider">Origem</p>
-          <div class="grid gap-2.5" :class="transaction.invoices ? 'grid-cols-1 sm:grid-cols-[1.4fr_1fr]' : 'grid-cols-1'">
-            <div class="rounded-xl border border-gray-200 dark:border-gray-800 bg-gray-50 dark:bg-gray-800/50 p-3 text-sm font-medium text-gray-900 dark:text-white min-w-0">
-              <SourceLabel v-if="transaction.credit_card_id" kind="card" :id="transaction.credit_card_id" :fallback-name="transaction.credit_cards?.name" />
-              <SourceLabel v-else kind="account" :id="transaction.account_id" :fallback-name="transaction.accounts?.name" />
+        <!-- Registro -->
+        <details class="group">
+          <summary :class="SUMMARY">Dados do registro <span :class="CHEVRON" aria-hidden="true"><ActionIcon name="next" /></span></summary>
+          <dl class="pb-4 text-sm">
+            <div :class="ROW"><dt :class="MUTED">Lançada em</dt><dd :class="STRONG">{{ formatLaunch(transaction.created_at).day }} às {{ formatLaunch(transaction.created_at).time }}</dd></div>
+            <div :class="ROW"><dt :class="MUTED">Criada por</dt><dd :class="STRONG"><TransactionCreator :user-id="transaction.created_by" /></dd></div>
+            <div :class="ROW"><dt :class="MUTED">Origem</dt><dd :class="STRONG">{{ SOURCE_LABELS[transaction.source] || 'Não registrada' }}</dd></div>
+            <div :class="ROW"><dt :class="MUTED">Categorizada por</dt><dd :class="STRONG">{{ categorySourceLabel }}</dd></div>
+            <div :class="ROW"><dt :class="MUTED">Descrição original</dt><dd :class="STRONG">{{ transaction.original_description || 'Não registrada' }}</dd></div>
+            <div v-if="transaction.subscription_id" :class="ROW">
+              <dt :class="MUTED">Assinatura</dt>
+              <dd :class="STRONG"><RouterLink to="/subscriptions" class="text-brand-700 hover:underline dark:text-brand-300">{{ subscriptionName || 'Assinatura recorrente' }}</RouterLink></dd>
             </div>
-            <div v-if="transaction.invoices" class="rounded-xl border border-gray-200 dark:border-gray-800 bg-gray-50 dark:bg-gray-800/50 p-3">
-              <p class="text-[11px] text-gray-400 uppercase tracking-wider">Fatura</p>
-              <p class="text-sm font-medium text-gray-900 dark:text-white mt-1 capitalize">
-                {{ new Date(transaction.invoices.year, transaction.invoices.month - 1).toLocaleDateString('pt-BR', { month: 'long', year: 'numeric' }) }}
-                <span class="ml-1 normal-case text-[11px] px-2 py-0.5 rounded-full bg-blue-500/15 text-blue-600 dark:text-blue-300">{{ invoiceStatusLabel(transaction.invoices.status) }}</span>
-              </p>
-            </div>
-          </div>
-        </div>
-
-        <div v-if="transaction.transaction_tags?.length" class="space-y-2">
-          <p class="text-[11px] text-gray-400 uppercase tracking-wider">Tags</p>
-          <div class="flex flex-wrap gap-1.5">
-            <span
-              v-for="tagRel in transaction.transaction_tags"
-              :key="tagRel.tags.id"
-              class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-gray-100 dark:bg-gray-800 text-xs text-gray-700 dark:text-gray-200"
-            >
-              <span class="w-2 h-2 rounded-full" :style="{ backgroundColor: tagRel.tags.color || '#64748b' }"></span>
-              {{ tagRel.tags.name }}
-            </span>
-          </div>
-        </div>
-
-        <div v-if="transaction.notes" class="space-y-2">
-          <p class="text-[11px] text-gray-400 uppercase tracking-wider">Observações</p>
-          <p class="rounded-xl border border-gray-200 dark:border-gray-800 bg-gray-50 dark:bg-gray-800/50 p-3 text-sm text-gray-700 dark:text-gray-300 whitespace-pre-line">{{ transaction.notes }}</p>
-        </div>
-      </div>
-
-      <!-- ─── Comprovante ─── -->
-      <div v-if="transaction.receipt_url" v-show="activeTab === 'receipt'" class="space-y-3">
-        <a
-          v-if="receiptSignedUrl && !isReceiptPdf"
-          :href="receiptSignedUrl"
-          target="_blank"
-          rel="noopener noreferrer"
-          class="block rounded-xl overflow-hidden border border-gray-200 dark:border-gray-700 bg-gray-50 dark:bg-gray-800"
-        >
-          <img :src="receiptSignedUrl" alt="Comprovante" class="w-full max-h-[60vh] object-contain" />
-        </a>
-        <iframe
-          v-else-if="receiptSignedUrl && isReceiptPdf"
-          :src="receiptSignedUrl"
-          title="Comprovante em PDF"
-          class="w-full h-[60vh] rounded-xl border border-gray-200 dark:border-gray-700"
-        ></iframe>
-        <div v-else class="h-40 flex items-center justify-center text-sm text-gray-400 rounded-xl border border-dashed border-gray-200 dark:border-gray-700">
-          Carregando comprovante...
-        </div>
-        <a v-if="receiptSignedUrl" :href="receiptSignedUrl" target="_blank" rel="noopener noreferrer" class="inline-flex text-sm font-medium text-brand-600 dark:text-brand-400 hover:underline">
-          Abrir em tela cheia
-        </a>
-      </div>
-
-      <!-- ─── Recorrência ─── -->
-      <div v-if="seriesId" v-show="activeTab === 'recurrence'" class="space-y-3">
-        <div v-if="seriesLoading" class="py-8 flex justify-center text-gray-400"><VIcon name="fa-spinner" class="w-5 h-5 animate-spin" /></div>
-        <template v-else>
-          <div class="grid grid-cols-3 gap-2">
-            <div class="rounded-xl bg-gray-50 dark:bg-gray-800/60 p-3">
-              <p class="text-[11px] text-gray-400 uppercase tracking-wider">Tipo</p>
-              <p class="mt-0.5 text-sm font-semibold text-gray-900 dark:text-white">{{ seriesKindLabel }}</p>
-            </div>
-            <div class="rounded-xl bg-gray-50 dark:bg-gray-800/60 p-3">
-              <p class="text-[11px] text-gray-400 uppercase tracking-wider">{{ series?.kind === 'fixed' ? 'Por mês' : 'Total da compra' }}</p>
-              <p class="mt-0.5 text-sm font-semibold text-gray-900 dark:text-white">{{ formatBRL(seriesPurchaseTotal) }}</p>
-            </div>
-            <div class="rounded-xl bg-gray-50 dark:bg-gray-800/60 p-3">
-              <p class="text-[11px] text-gray-400 uppercase tracking-wider">No Domus</p>
-              <p class="mt-0.5 text-sm font-semibold text-gray-900 dark:text-white">{{ seriesInDomusLabel }}</p>
-            </div>
-          </div>
-
-          <div class="space-y-1.5">
-            <div class="flex justify-between text-xs text-gray-500 dark:text-gray-400">
-              <span>Efetivado <strong class="text-gray-900 dark:text-white">{{ formatBRL(seriesDone) }}</strong> · pendente <strong class="text-gray-900 dark:text-white">{{ formatBRL(seriesPending) }}</strong></span>
-              <span>{{ seriesDonePct }}%</span>
-            </div>
-            <div class="h-2 rounded-full bg-gray-200 dark:bg-gray-800">
-              <div class="h-2 rounded-full bg-brand-500" :style="{ width: `${seriesDonePct}%` }"></div>
-            </div>
-          </div>
-
-          <div class="space-y-2">
-            <div
-              v-for="row in seriesRows"
-              :key="row.id"
-              class="flex items-center justify-between gap-3 rounded-xl border px-3 py-2.5 text-sm"
-              :class="row.id === transaction.id ? 'border-brand-500/60 bg-brand-500/5' : 'border-gray-200 dark:border-gray-800'"
-            >
-              <div class="min-w-0">
-                <p class="font-medium text-gray-900 dark:text-white">
-                  {{ series?.kind === 'fixed' ? 'Ocorrência' : 'Parcela' }} {{ occurrenceLabel(row.installment_number, row.installment_total) }}
-                  <span v-if="row.id === transaction.id" class="text-xs font-normal text-gray-500">· esta</span>
-                </p>
-                <p class="text-xs text-gray-500 dark:text-gray-400">
-                  {{ formatDay(row.due_date || row.date) }}
-                  <span v-if="row.invoices && row.invoices.status !== 'open'" class="ml-1 inline-flex items-center gap-1 text-amber-600 dark:text-amber-400">
-                    <VIcon name="fa-lock" class="w-2.5 h-2.5" /> fatura {{ row.invoices.status === 'paid' ? 'paga' : 'fechada' }}
-                  </span>
-                </p>
-              </div>
-              <div class="text-right shrink-0">
-                <p class="font-semibold text-gray-900 dark:text-white">{{ formatBRL(Math.abs(Number(row.amount))) }}</p>
-                <p class="text-xs" :class="row.done ? 'text-emerald-500' : 'text-gray-400'">{{ row.done ? 'Efetivada' : 'Pendente' }}</p>
-              </div>
-            </div>
-          </div>
-
-          <RouterLink
-            :to="`/transactions/series/${seriesId}`"
-            class="inline-flex items-center gap-1 text-sm font-medium text-brand-600 dark:text-brand-400 hover:underline"
-            @click="emit('close')"
-          >
-            Abrir série completa →
-          </RouterLink>
-        </template>
-      </div>
-
-      <!-- ─── Sistema ─── -->
-      <div v-show="activeTab === 'system'" class="space-y-4">
-        <div v-if="transaction.type !== 'transfer'" class="space-y-2">
-          <div class="flex items-center justify-between">
-            <p class="text-[11px] text-gray-400 uppercase tracking-wider">Comentário do Cato</p>
-            <button
-              v-if="insight && !insightLoading && hasOpenRouterKey !== false"
-              type="button"
-              class="inline-flex items-center gap-1.5 text-xs text-brand-600 dark:text-brand-400 hover:underline"
-              @click="requestInsight(true)"
-            ><ActionIcon name="sync" size="sm" />
-              Gerar de novo
-            </button>
-          </div>
-          <div class="flex items-start gap-2.5">
-            <span class="w-8 h-8 shrink-0 rounded-full bg-indigo-500/15 text-indigo-500 dark:text-indigo-300 flex items-center justify-center text-xs font-bold">C</span>
-            <p v-if="insightLoading" class="flex-1 rounded-xl rounded-tl-sm bg-gray-100 dark:bg-gray-800 px-3 py-2.5 text-sm text-gray-400 inline-flex items-center gap-2">
-              <VIcon name="fa-spinner" class="w-3.5 h-3.5 animate-spin" /> Cato analisando…
-            </p>
-            <p v-else-if="insight" class="flex-1 rounded-xl rounded-tl-sm bg-gray-100 dark:bg-gray-800 px-3 py-2.5 text-sm text-gray-700 dark:text-gray-200 leading-relaxed">{{ insight }}</p>
-            <p v-else-if="hasOpenRouterKey === false" class="flex-1 rounded-xl rounded-tl-sm bg-gray-100 dark:bg-gray-800 px-3 py-2.5 text-sm text-gray-500 dark:text-gray-400">
-              Configure a chave de IA para o Cato analisar suas transações.
-              <RouterLink to="/settings/openrouter" class="text-brand-600 dark:text-brand-400 hover:underline">Configurar</RouterLink>
-            </p>
-            <p v-else class="flex-1 rounded-xl rounded-tl-sm bg-gray-100 dark:bg-gray-800 px-3 py-2.5 text-sm text-gray-400">
-              {{ insightError || 'Sem análise ainda.' }}
-            </p>
-          </div>
-        </div>
-
-        <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-          <div class="rounded-xl border border-gray-200 dark:border-gray-800 bg-gray-50 dark:bg-gray-800/50 p-3 sm:col-span-2">
-            <p class="text-[11px] text-gray-400 uppercase tracking-wider">Descrição original</p>
-            <p class="text-sm text-gray-900 dark:text-white mt-1 break-words">{{ transaction.original_description || 'Não registrada' }}</p>
-          </div>
-          <div class="rounded-xl border border-gray-200 dark:border-gray-800 bg-gray-50 dark:bg-gray-800/50 p-3">
-            <p class="text-[11px] text-gray-400 uppercase tracking-wider">Origem do lançamento</p>
-            <p class="text-sm text-gray-900 dark:text-white mt-1">{{ SOURCE_LABELS[transaction.source] || 'Não registrada' }}</p>
-          </div>
-          <div class="rounded-xl border border-gray-200 dark:border-gray-800 bg-gray-50 dark:bg-gray-800/50 p-3">
-            <p class="text-[11px] text-gray-400 uppercase tracking-wider">Categorizada por</p>
-            <p class="text-sm text-gray-900 dark:text-white mt-1">{{ categorySourceLabel }}</p>
-          </div>
-          <div v-if="transaction.subscription_id" class="rounded-xl border border-gray-200 dark:border-gray-800 bg-gray-50 dark:bg-gray-800/50 p-3 sm:col-span-2">
-            <p class="text-[11px] text-gray-400 uppercase tracking-wider">Assinatura</p>
-            <RouterLink to="/subscriptions" class="inline-flex mt-1 text-sm text-brand-600 dark:text-brand-400 hover:underline">
-              {{ subscriptionName || 'Assinatura recorrente' }} →
-            </RouterLink>
-          </div>
-        </div>
-      </div>
-    </div>
-
-    <template #footer>
-      <div v-if="readonly" class="flex justify-end">
-        <Button v-if="transactionPath" variant="primary" size="sm" :on-click="goToTransaction" icon="external">Abrir no extrato →</Button>
-      </div>
-      <div v-else class="flex flex-wrap items-center justify-between gap-3">
-        <Button v-role="'finance'" variant="danger" size="sm" icon="delete" :on-click="() => $emit('delete', transaction)">Excluir</Button>
-        <div class="flex gap-3">
-          <Button v-role="'finance'" v-if="showDuplicate" variant="outline" size="sm" :on-click="() => $emit('duplicate', transaction)" icon="plus">Duplicar</Button>
-          <Button v-role="'finance'" v-if="convertLabel" variant="outline" size="sm" :on-click="() => $emit('convert', transaction)">{{ convertLabel }}</Button>
-          <Button v-role="'finance'" v-if="transaction && !transaction.done" variant="outline" size="sm" :disabled="togglingDone" :on-click="toggleDone" icon="save">Efetivar</Button>
-          <Button v-role="'finance'" variant="primary" size="sm" icon="edit" :on-click="() => $emit('edit', transaction)">Editar</Button>
-        </div>
+          </dl>
+        </details>
       </div>
     </template>
-  </BaseModal>
+  </DetailModal>
 </template>
 
 <script setup lang="ts">
 import ActionIcon from '@/components/ui/ActionIcon.vue';
-// Detalhe da transação — layout no padrão EntityDetailModal (cabeçalho com
-// ícone/título/subtítulo, abas e rodapé de ações), em BaseModal próprio porque
-// o rodapé muda por contexto (somente leitura / Duplicar / Efetivar).
+// Detalhe da transação: recibo na cor do tipo + ações, que mudam por contexto
+// (somente leitura / Duplicar / Mover / Efetivar).
 import { ref, computed, watch } from 'vue';
 import { useRouter, RouterLink } from 'vue-router';
 import { storeToRefs } from 'pinia';
-import BaseModal from '@/components/ui/BaseModal.vue';
-import Button from '@/components/ui/Button.vue';
+import DetailModal from '@/components/ui/DetailModal.vue';
+import type { DetailAction } from '@/components/ui/detailModal';
 import TransactionCreator from '@/components/financial/TransactionCreator.vue';
 import SourceLabel from '@/components/financial/SourceLabel.vue';
 import { supabase } from '@/lib/supabase';
 import { useToast } from '@/composables/useToast';
 import { callEdgeFunction } from '@/composables/useEdgeFunction';
+import { useWorkspaceRole } from '@/composables/useWorkspaceRole';
 import { useWorkspaceStore } from '@/stores/workspace';
 import { formatBRL } from '@/utils/currency';
 import { effectiveDayKey } from '@/utils/dateRange';
@@ -411,36 +255,68 @@ const CATEGORY_SOURCE_LABELS: Record<string, string> = {
 };
 const TYPE_LABELS: Record<string, string> = { income: 'Receita', expense: 'Despesa', transfer: 'Transferência' };
 
-// ─── Abas ──────────────────────────────────────────────────────────────────
-const activeTab = ref('details');
-const tabs = computed(() => {
-  const tx = props.transaction;
-  const list: { key: string; label: string; count?: number }[] = [{ key: 'details', label: 'Detalhes' }];
-  if (tx?.receipt_url) list.push({ key: 'receipt', label: 'Comprovante', count: 1 });
-  if (tx?.recurrence_id || tx?.installment_group_id) list.push({ key: 'recurrence', label: 'Recorrência', count: seriesRows.value.length || undefined });
-  list.push({ key: 'system', label: 'Sistema' });
-  return list;
-});
-watch(() => [props.show, props.transaction?.id], () => { activeTab.value = 'details'; });
+// ─── Recibo ───────────────────────────────────────────────────────────────
+const ROW = 'flex justify-between gap-4 py-1.5';
+const TERM = 'shrink-0 text-zinc-600';
+const VALUE = 'min-w-0 break-words text-right font-medium';
+const MUTED = 'shrink-0 text-gray-500 dark:text-gray-400';
+const STRONG = 'min-w-0 break-words text-right text-gray-900 dark:text-white';
+const SUMMARY = 'flex min-h-12 cursor-pointer list-none items-center justify-between text-[15px] text-gray-700 dark:text-gray-200 [&::-webkit-details-marker]:hidden';
+const CHEVRON = 'text-gray-400 transition-transform group-open:rotate-90 motion-reduce:transition-none';
 
-// ─── Cabeçalho / valores ──────────────────────────────────────────────────
-const headerSubtitle = computed(() => {
+const kindLabel = computed(() => {
   const tx = props.transaction;
-  if (!tx) return '';
-  const type = tx.type === 'transfer'
-    ? 'Transferência entre contas'
-    : `${TYPE_LABELS[tx.type] || 'Transação'}${tx.credit_card_id ? ' no cartão' : ''}`;
-  return tx.categories?.name ? `${tx.categories.name} · ${type}` : type;
+  return `${TYPE_LABELS[tx?.type] || 'Transação'}${tx?.credit_card_id ? ' no cartão' : ''}`;
 });
 
-const accentColor = computed(() => {
+const RECEIPT_TONES: Record<string, string> = {
+  income: 'bg-[#047857] text-[#d1fae5]',
+  expense: 'bg-[#b91c1c] text-[#fee2e2]',
+  transfer: 'bg-[#4338ca] text-[#e0e7ff]',
+};
+const HIGHLIGHT_BORDERS: Record<string, string> = { income: 'border-emerald-500', expense: 'border-red-500', transfer: 'border-indigo-400' };
+const receiptTone = computed(() => RECEIPT_TONES[props.transaction?.type] ?? 'bg-gray-700 text-gray-50');
+const highlightBorder = computed(() => HIGHLIGHT_BORDERS[props.transaction?.type] ?? 'border-gray-500');
+
+const statusLabel = computed(() => {
   const tx = props.transaction;
-  if (tx?.categories?.color) return tx.categories.color;
-  if (tx?.type === 'income') return '#10b981';
-  if (tx?.type === 'transfer') return '#6366f1';
-  return '#ef4444';
+  if (tx?.done) return `Efetivada em ${formatDay(tx.date)}`;
+  return tx?.due_date ? `Pendente, vence em ${formatDay(tx.due_date)}` : 'Pendente';
 });
-const iconBgStyle = computed(() => ({ backgroundColor: `${accentColor.value}26` }));
+
+// Compra no cartão: o que importa é quando a fatura fecha e vence.
+const invoiceDates = ref<{ closing_date: string | null; due_date: string | null } | null>(null);
+watch(() => props.transaction?.invoice_id ?? props.transaction?.invoices?.id, async (id) => {
+  invoiceDates.value = null;
+  if (!id) return;
+  const { data, error } = await supabase.from('invoices').select('closing_date, due_date').eq('id', id).maybeSingle();
+  if (error) console.error('Erro ao buscar as datas da fatura:', error);
+  if (id === (props.transaction?.invoice_id ?? props.transaction?.invoices?.id)) invoiceDates.value = data;
+}, { immediate: true });
+
+const invoiceLabel = computed(() => {
+  const invoice = props.transaction?.invoices;
+  if (!invoice) return '';
+  const month = new Date(invoice.year, invoice.month - 1).toLocaleDateString('pt-BR', { month: 'long', year: 'numeric' });
+  return `${month.charAt(0).toUpperCase()}${month.slice(1)} · ${invoiceStatusLabel(invoice.status)}`;
+});
+
+const timeline = computed(() => {
+  const tx = props.transaction;
+  if (!tx) return [];
+  const steps: { label: string; value: string; highlight?: boolean }[] = [
+    tx.credit_card_id ? { label: 'Compra', value: formatDay(tx.date) } : { label: 'Lançada', value: formatLaunch(tx.created_at).day },
+  ];
+  if (tx.credit_card_id) {
+    const { closing_date, due_date } = invoiceDates.value ?? {};
+    if (closing_date) steps.push({ label: 'Fatura fecha', value: formatDay(closing_date) });
+    if (due_date) steps.push({ label: 'Fatura vence', value: formatDay(due_date), highlight: true });
+    return steps;
+  }
+  if (tx.done) steps.push({ label: 'Efetivada', value: formatDay(tx.date), highlight: true });
+  if (tx.due_date) steps.push({ label: 'Vencimento', value: formatDay(tx.due_date), highlight: !tx.done });
+  return steps;
+});
 
 const formattedAmount = computed(() => {
   const tx = props.transaction;
@@ -450,13 +326,6 @@ const formattedAmount = computed(() => {
   if (tx.type === 'expense') return `−${formatBRL(amount + fees)}`;
   if (tx.type === 'income') return `+${formatBRL(amount - fees)}`;
   return formatBRL(amount);
-});
-
-const amountColor = computed(() => {
-  const tx = props.transaction;
-  if (tx?.type === 'expense') return 'text-red-500';
-  if (tx?.type === 'income') return 'text-emerald-500';
-  return 'text-gray-900 dark:text-white';
 });
 
 const remainingInstallments = computed(() => {
@@ -714,4 +583,23 @@ const transactionPath = computed(() => {
 const goToTransaction = () => {
   if (transactionPath.value) void router.push(transactionPath.value);
 };
+
+// ─── Ações ────────────────────────────────────────────────────────────────
+const { canWriteFinance } = useWorkspaceRole();
+const actions = computed<DetailAction[]>(() => {
+  const tx = props.transaction;
+  if (!tx) return [];
+  if (props.readonly) {
+    return transactionPath.value ? [{ key: 'open', label: 'Abrir no extrato', icon: 'external', tone: 'primary', run: goToTransaction }] : [];
+  }
+  if (!canWriteFinance.value) return [];
+  const list: DetailAction[] = [];
+  if (!tx.done) list.push({ key: 'done', label: 'Efetivar', icon: 'save', tone: 'primary', disabled: togglingDone.value, run: () => void toggleDone() });
+  list.push({ key: 'edit', label: 'Editar', icon: 'edit', tone: tx.done ? 'primary' : undefined, run: () => emit('edit', tx) });
+  if (props.showDuplicate) list.push({ key: 'duplicate', label: 'Duplicar', icon: 'duplicate', run: () => emit('duplicate', tx) });
+  if (convertLabel.value) list.push({ key: 'convert', label: convertLabel.value, short: 'Mover', icon: 'move', run: () => emit('convert', tx) });
+  if (tx.done) list.push({ key: 'pending', label: 'Voltar para pendente', short: 'Pendente', icon: 'pending', disabled: togglingDone.value, run: () => void toggleDone() });
+  list.push({ key: 'delete', label: 'Excluir', icon: 'delete', tone: 'danger', run: () => emit('delete', tx) });
+  return list;
+});
 </script>

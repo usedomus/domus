@@ -12,7 +12,7 @@
     />
     <span
       v-else
-      class="select-none font-semibold text-white leading-none"
+      class="select-none font-semibold text-gray-950 leading-none"
       :style="{ fontSize: `${Math.round(size * 0.4)}px` }"
     >
       {{ initial }}

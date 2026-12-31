@@ -88,14 +88,14 @@
       <section class="flex min-w-0 flex-col gap-4">
         <!-- Barra: navegação + visão (título e "ocultar saldos" ficam no PageBreadcrumb) -->
         <div class="flex flex-wrap items-center gap-2 sm:gap-3">
-          <div class="flex h-10 items-center rounded-lg border border-gray-300 dark:border-white/[0.1]">
+          <div class="flex h-10 items-center rounded-lg border border-gray-300 bg-white dark:border-white/[0.1] dark:bg-transparent">
             <button type="button" class="flex h-full w-9 items-center justify-center text-gray-500 hover:text-gray-800 dark:text-gray-400 dark:hover:text-white" :aria-label="`${stepLabel} anterior`" @click="step(-1)">‹</button>
             <span class="min-w-[9.5rem] px-1 text-center text-sm font-semibold text-gray-900 dark:text-white">{{ periodLabel }}</span>
             <button type="button" class="flex h-full w-9 items-center justify-center text-gray-500 hover:text-gray-800 dark:text-gray-400 dark:hover:text-white" :aria-label="`Próximo ${stepLabel.toLowerCase()}`" @click="step(1)">›</button>
           </div>
-          <button type="button" class="inline-flex items-center gap-2 h-10 rounded-lg border border-gray-300 px-3 text-sm text-gray-700 hover:bg-gray-50 dark:border-white/[0.1] dark:text-gray-300 dark:hover:bg-white/[0.04] justify-center" @click="selectDay(today)"><ActionIcon name="today" size="sm" />Hoje</button>
+          <button type="button" class="inline-flex items-center gap-2 h-10 rounded-lg border border-gray-300 bg-white px-3 text-sm text-gray-700 hover:bg-gray-50 dark:border-white/[0.1] dark:bg-transparent dark:text-gray-300 dark:hover:bg-white/[0.04] justify-center" @click="selectDay(today)"><ActionIcon name="today" size="sm" />Hoje</button>
           <span class="flex-1"></span>
-          <div role="tablist" aria-label="Visão" class="flex w-full gap-1 rounded-lg border border-gray-200 bg-gray-50 p-1 dark:border-white/[0.07] dark:bg-white/[0.03] sm:w-auto">
+          <div role="tablist" aria-label="Visão" class="flex w-full gap-1 rounded-lg border border-gray-200 bg-gray-200/70 p-1 dark:border-white/[0.07] dark:bg-white/[0.03] sm:w-auto">
             <button
               v-for="option in VIEWS"
               :key="option.id"
@@ -411,7 +411,7 @@ const HEAT_METRICS: { id: HeatMetric; label: string }[] = [
 ];
 const AGENDA_DAYS = 14;
 const STORAGE_KEY = 'domus.calendar.prefs';
-const PANEL_BUTTON = 'flex h-9 items-center justify-center gap-1.5 rounded-lg border border-gray-300 text-sm text-gray-700 hover:bg-gray-50 dark:border-white/[0.1] dark:text-gray-200 dark:hover:bg-white/[0.04]';
+const PANEL_BUTTON = 'flex h-9 items-center justify-center gap-1.5 rounded-lg border border-gray-300 bg-white text-sm text-gray-700 hover:bg-gray-50 dark:border-white/[0.1] dark:bg-transparent dark:text-gray-200 dark:hover:bg-white/[0.04]';
 
 const workspaceStore = useWorkspaceStore();
 const { currentWorkspace } = storeToRefs(workspaceStore);

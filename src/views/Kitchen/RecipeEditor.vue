@@ -245,7 +245,7 @@
             <button
               type="submit"
               :disabled="saving"
-              class="inline-flex h-11 items-center rounded-xl bg-brand-500 px-5 text-sm font-semibold text-white hover:bg-brand-600 disabled:opacity-60"
+              class="inline-flex h-11 items-center rounded-xl bg-brand-500 px-5 text-sm font-semibold text-gray-950 hover:bg-brand-600 disabled:opacity-60"
             >{{ saving ? 'Salvando…' : editingId ? 'Salvar alterações' : 'Salvar receita' }}</button>
           </div>
         </form>

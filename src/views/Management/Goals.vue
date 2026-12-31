@@ -75,7 +75,7 @@
                 <span
                   v-else
                   class="inline-flex h-[18px] items-center gap-1 mt-1 px-1.5 rounded text-[10px] font-medium"
-                  :style="{ backgroundColor: (categoryOf(g.category_id)!.color || '#8b5cf6') + '22', color: categoryOf(g.category_id)!.color || '#8b5cf6' }"
+                  :style="{ backgroundColor: (categoryOf(g.category_id)!.color || '#8b5cf6') + '22', color: `color-mix(in srgb, ${categoryOf(g.category_id)!.color || '#8b5cf6'} var(--user-color-ink, 100%), black)` }"
                 >
                   <VIcon :name="categoryOf(g.category_id)!.icon_slug || 'fa-tag'" class="w-2.5 h-2.5" />
                   {{ categoryOf(g.category_id)!.name }}

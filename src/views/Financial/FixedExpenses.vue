@@ -14,7 +14,7 @@
           <button
             v-if="canWrite"
             type="button"
-            class="h-11 rounded-full border border-gray-300 px-[18px] text-sm font-semibold hover:bg-gray-50 disabled:opacity-60 dark:border-gray-700 dark:hover:bg-gray-800"
+            class="h-11 rounded-full border border-gray-300 bg-white px-[18px] text-sm font-semibold hover:bg-gray-50 disabled:opacity-60 dark:border-gray-700 dark:bg-transparent dark:hover:bg-gray-800"
             :disabled="generating"
             @click="generate(false)"
           >

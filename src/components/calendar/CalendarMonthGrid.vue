@@ -140,11 +140,11 @@ const cellClass = (day: string | null) => {
     const base = 'aspect-square rounded-lg sm:aspect-auto sm:h-24';
     if (!day) return `${base} bg-transparent`;
     const ring = day === props.selected ? 'ring-2 ring-brand-500' : '';
-    return `${base} ${heatLevel(day) < 0 ? 'bg-gray-100 dark:bg-white/[0.03]' : ''} ${ring} cursor-pointer`;
+    return `${base} ${heatLevel(day) < 0 ? 'bg-white dark:bg-white/[0.03]' : ''} ${ring} cursor-pointer`;
   }
   const base = 'min-h-14 border-b border-r border-gray-200 dark:border-white/[0.07] sm:min-h-24 lg:min-h-28';
-  if (!day) return `${base} bg-gray-50 dark:bg-white/[0.015]`;
-  return `${base} cursor-pointer ${day === props.selected ? 'bg-brand-50 dark:bg-brand-500/[0.08]' : 'hover:bg-gray-50 dark:hover:bg-white/[0.03]'}`;
+  if (!day) return `${base} bg-gray-100 dark:bg-white/[0.015]`;
+  return `${base} cursor-pointer ${day === props.selected ? 'bg-brand-50 dark:bg-brand-500/[0.08]' : 'bg-white hover:bg-gray-50 dark:bg-transparent dark:hover:bg-white/[0.03]'}`;
 };
 
 const cellLabel = (day: string) => {

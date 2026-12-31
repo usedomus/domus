@@ -97,7 +97,7 @@
             >
                 <svg class="w-4 h-4 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 4a1 1 0 011-1h16a1 1 0 01.8 1.6l-6.3 8.4v5.5a1 1 0 01-1.45.9l-4-2A1 1 0 018 16.5v-3.5L1.7 4.6A1 1 0 013 4z"></path></svg>
                 <span class="hidden sm:inline">Filtros</span>
-                <span v-if="activeFiltersCount" class="bg-brand-500 text-white text-[10px] px-1.5 py-0.5 rounded-full font-bold">
+                <span v-if="activeFiltersCount" class="bg-brand-500 text-gray-950 text-[10px] px-1.5 py-0.5 rounded-full font-bold">
                     {{ activeFiltersCount }}
                 </span>
             </button>
@@ -805,9 +805,9 @@ const goToCurrentInvoice = () => {
 };
 
 const invoiceStatusMeta: Record<string, { text: string; class: string; icon: string }> = {
-  open: { text: 'Aberta', class: 'bg-blue-500/20 text-blue-300', icon: 'M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z' },
-  closed: { text: 'Fechada', class: 'bg-red-500/20 text-red-300', icon: 'M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-2.5L13.732 4c-.77-.833-1.732-.833-2.464 0L4.35 16.5c-.77.833.192 2.5 1.732 2.5z' },
-  paid: { text: 'Paga', class: 'bg-green-500/20 text-green-300', icon: 'M5 13l4 4L19 7' },
+  open: { text: 'Aberta', class: 'bg-blue-500/20 text-blue-700 dark:text-blue-300', icon: 'M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z' },
+  closed: { text: 'Fechada', class: 'bg-red-500/20 text-red-700 dark:text-red-300', icon: 'M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-2.5L13.732 4c-.77-.833-1.732-.833-2.464 0L4.35 16.5c-.77.833.192 2.5 1.732 2.5z' },
+  paid: { text: 'Paga', class: 'bg-green-500/20 text-green-700 dark:text-green-300', icon: 'M5 13l4 4L19 7' },
 };
 const invoiceStatusText = computed(() => invoiceStatusMeta[cardInvoice.value?.status ?? '']?.text ?? 'Aberta');
 

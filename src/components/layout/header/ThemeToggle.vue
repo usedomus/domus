@@ -4,7 +4,7 @@
   <button
     v-if="!isEmbedded"
     type="button"
-    class="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-gray-100 text-gray-500 transition-colors hover:bg-gray-200 hover:text-gray-900 dark:bg-white/[0.05] dark:text-gray-400 dark:hover:bg-white/[0.08] dark:hover:text-white"
+    class="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-white shadow-theme-xs text-gray-500 transition-colors hover:bg-gray-50 hover:text-gray-900 dark:bg-white/[0.05] dark:shadow-none dark:text-gray-400 dark:hover:bg-white/[0.08] dark:hover:text-white"
     :title="isDark ? 'Usar tema claro' : 'Usar tema escuro'"
     :aria-label="isDark ? 'Usar tema claro' : 'Usar tema escuro'"
     @click="toggleTheme(user?.id)"

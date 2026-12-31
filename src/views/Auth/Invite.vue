@@ -108,7 +108,7 @@
                 <button
                   type="submit"
                   :disabled="loading"
-                  class="w-full h-11 bg-brand-500 hover:bg-brand-600 text-white rounded-lg font-medium disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-2"
+                  class="w-full h-11 bg-brand-500 hover:bg-brand-600 text-gray-950 rounded-lg font-medium disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-2"
                 >
                   <VIcon v-if="!loading" name="fa-user-check" class="w-4 h-4" />
                   <div v-if="loading" class="animate-spin rounded-full h-4 w-4 border-b-2 border-white"></div>

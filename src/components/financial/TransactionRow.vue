@@ -26,7 +26,7 @@
           v-for="tag in tags"
           :key="tag.id"
           class="hidden shrink-0 font-medium sm:inline"
-          :style="{ color: tag.color || undefined }"
+          :style="{ color: tag.color ? `color-mix(in srgb, ${tag.color} var(--user-color-ink, 100%), black)` : undefined }"
         >#{{ tag.name }}</span>
       </p>
     </div>

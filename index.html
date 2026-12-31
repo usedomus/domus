@@ -12,13 +12,15 @@
   <link rel="manifest" href="/manifest.webmanifest" />
   <meta name="theme-color" content="#18181b" />
   <!-- Tema antes do Vue montar (sem piscar escuro no tema claro). Mesma regra
-       de src/composables/useThemePreference.ts: no app Android, sempre escuro. -->
+       de src/composables/useThemePreference.ts: no app Android e nas telas
+       de acesso, sempre escuro. -->
   <script>
     (function () {
       var root = document.documentElement;
       try {
         var embedded = new URLSearchParams(location.search).get('embed') === '1' || localStorage.getItem('domus_embedded') === '1';
-        var light = !embedded && localStorage.getItem('domus.theme') === 'light';
+        var access = /^\/(signin|signup|invite|reset-password|update-password|oauth\/consent)\/?$/.test(location.pathname);
+        var light = !embedded && !access && localStorage.getItem('domus.theme') === 'light';
         root.classList.toggle('dark', !light);
         root.style.colorScheme = light ? 'light' : 'dark';
         document.querySelector('meta[name="theme-color"]').setAttribute('content', light ? '#f9fafb' : '#18181b');

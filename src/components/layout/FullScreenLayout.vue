@@ -6,4 +6,9 @@
   </div>
 </template>
 
-<script setup lang="ts"></script>
+<script setup lang="ts">
+import { useForcedDarkTheme } from '@/composables/useThemePreference'
+
+// Moldura das telas de acesso: o fundo animado é sempre escuro.
+useForcedDarkTheme()
+</script>

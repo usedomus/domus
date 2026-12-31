@@ -8,7 +8,7 @@
              (openScanFromFab já resolve isso sozinho). -->
         <button
           type="button"
-          class="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-gray-100 text-gray-500 transition-colors hover:bg-gray-200 hover:text-gray-900 dark:bg-white/[0.05] dark:text-gray-400 dark:hover:bg-white/[0.08] dark:hover:text-white max-sm:h-11 max-sm:w-11"
+          class="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-white text-gray-500 shadow-theme-xs transition-colors hover:bg-gray-50 hover:text-gray-900 dark:bg-white/[0.05] dark:shadow-none dark:text-gray-400 dark:hover:bg-white/[0.08] dark:hover:text-white max-sm:h-11 max-sm:w-11"
           title="Escanear código"
           aria-label="Escanear código"
           @click="openScanFromFab"
@@ -49,7 +49,7 @@
           >
             <svg class="w-4 h-4 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 4a1 1 0 011-1h16a1 1 0 01.8 1.6l-6.3 8.4v5.5a1 1 0 01-1.45.9l-4-2A1 1 0 018 16.5v-3.5L1.7 4.6A1 1 0 013 4z"></path></svg>
             <span class="hidden sm:inline">Filtros</span>
-            <span v-if="activeFiltersCount" class="bg-brand-500 text-white text-[10px] px-1.5 py-0.5 rounded-full font-bold">
+            <span v-if="activeFiltersCount" class="bg-brand-500 text-gray-950 text-[10px] px-1.5 py-0.5 rounded-full font-bold">
               {{ activeFiltersCount }}
             </span>
           </button>
@@ -156,7 +156,7 @@
             :class="photoUrls[item.id] ? 'bg-white p-3' : 'bg-gray-50 dark:bg-gray-900'"
           >
             <img v-if="photoUrls[item.id]" :src="photoUrls[item.id]" :alt="item.name" class="w-full h-full object-contain" />
-            <div v-else class="w-full h-full flex flex-col items-center justify-center gap-1.5 text-gray-300 dark:text-gray-600">
+            <div v-else class="w-full h-full flex flex-col items-center justify-center gap-1.5 text-gray-400 dark:text-gray-600">
               <VIcon name="fa-image" class="w-10 h-10" />
               <span class="text-[10px] font-semibold uppercase tracking-wider">Sem imagem</span>
             </div>
@@ -164,8 +164,8 @@
             <!-- Categoria, sobreposta na foto -->
             <div v-if="categoryById[item.category_id || '']" class="absolute top-2 left-2 max-w-[calc(100%-3.5rem)]">
               <span
-                class="inline-flex items-center gap-1 px-2 py-1 rounded-full text-[10px] font-semibold text-white shadow-sm truncate"
-                :style="{ backgroundColor: categoryById[item.category_id || ''].color || '#71717a' }"
+                class="inline-flex items-center gap-1 px-2 py-1 rounded-full text-[10px] font-semibold shadow-sm truncate"
+                :style="{ backgroundColor: categoryById[item.category_id || ''].color || '#71717a', color: textOn(categoryById[item.category_id || ''].color || '#71717a') }"
               >
                 <VIcon :name="categoryById[item.category_id || ''].icon_slug || 'fa-box'" class="w-2.5 h-2.5 shrink-0" />
                 <span class="truncate">{{ categoryById[item.category_id || ''].name }}</span>
@@ -187,11 +187,11 @@
             <!-- Avisos, sobrepostos embaixo da foto -->
             <div v-if="isEmpty(item) || isLow(item) || expiringFor(item.id)" class="absolute bottom-2 left-2 right-2 flex flex-wrap gap-1">
               <span v-if="isEmpty(item)" class="px-1.5 py-0.5 rounded-full bg-red-600 text-white text-[10px] font-bold uppercase shadow-sm">Zerado</span>
-              <span v-else-if="isLow(item)" class="px-1.5 py-0.5 rounded-full bg-amber-500 text-white text-[10px] font-bold uppercase shadow-sm">Estoque baixo</span>
+              <span v-else-if="isLow(item)" class="px-1.5 py-0.5 rounded-full bg-amber-500 text-gray-950 text-[10px] font-bold uppercase shadow-sm">Estoque baixo</span>
               <span
                 v-if="expiringFor(item.id)"
                 class="px-1.5 py-0.5 rounded-full text-white text-[10px] font-bold shadow-sm"
-                :class="expiringFor(item.id)!.days_until < 0 ? 'bg-red-600' : 'bg-violet-500'"
+                :class="expiringFor(item.id)!.days_until < 0 ? 'bg-red-600' : 'bg-violet-600'"
               >
                 {{ expiringFor(item.id)!.days_until < 0 ? 'VENCIDO' : expiringFor(item.id)!.days_until === 0 ? 'VENCE HOJE' : `VENCE EM ${expiringFor(item.id)!.days_until}d` }}
               </span>
@@ -203,15 +203,15 @@
             <div v-if="(item.brand_id && brandById[item.brand_id]) || locationById[item.location_id || '']" class="flex flex-wrap items-center gap-1 mb-1.5">
               <span
                 v-if="item.brand_id && brandById[item.brand_id]"
-                class="px-1.5 py-0.5 rounded text-xs font-semibold text-white truncate max-w-[45%]"
-                :style="{ backgroundColor: brandById[item.brand_id].color || '#6366f1' }"
+                class="px-1.5 py-0.5 rounded text-xs font-semibold truncate max-w-[45%]"
+                :style="{ backgroundColor: brandById[item.brand_id].color || '#6366f1', color: textOn(brandById[item.brand_id].color || '#6366f1') }"
               >
                 {{ brandById[item.brand_id].name }}
               </span>
               <span
                 v-if="locationById[item.location_id || '']"
-                class="inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-xs font-semibold text-white truncate max-w-[50%]"
-                :style="{ backgroundColor: locationById[item.location_id || ''].color || '#6366f1' }"
+                class="inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-xs font-semibold truncate max-w-[50%]"
+                :style="{ backgroundColor: locationById[item.location_id || ''].color || '#6366f1', color: textOn(locationById[item.location_id || ''].color || '#6366f1') }"
               >
                 <VIcon name="fa-map-marker-alt" class="w-2.5 h-2.5 shrink-0" />
                 <span class="truncate">{{ locationById[item.location_id || ''].name }}</span>
@@ -234,7 +234,7 @@
             <div class="mt-3 flex items-end justify-between">
               <div>
                 <p class="text-[10px] text-gray-400 uppercase tracking-wider">Saldo</p>
-                <p class="text-2xl font-bold leading-none" :class="isEmpty(item) ? 'text-red-500' : isLow(item) ? 'text-amber-500' : 'text-gray-900 dark:text-white'">
+                <p class="text-2xl font-bold leading-none" :class="isEmpty(item) ? 'text-red-500' : isLow(item) ? 'text-amber-600 dark:text-amber-500' : 'text-gray-900 dark:text-white'">
                   {{ balanceFor(item.id) }}<span class="text-xs font-medium text-gray-400 ml-1">{{ unitLabel(item.unit) }}</span>
                 </p>
               </div>
@@ -248,7 +248,7 @@
                 <span
                   v-if="diffVsMedian(priceStatsByItem[item.id]) != null"
                   class="px-1.5 py-px rounded-full text-[10px] font-semibold"
-                  :class="diffVsMedian(priceStatsByItem[item.id])! > 0 ? 'bg-brand-500/[0.14] text-brand-400' : 'bg-emerald-500/[0.14] text-emerald-400'"
+                  :class="diffVsMedian(priceStatsByItem[item.id])! > 0 ? 'bg-brand-500/[0.14] text-brand-600 dark:text-brand-400' : 'bg-emerald-500/[0.14] text-emerald-600 dark:text-emerald-400'"
                 >
                   {{ formatDiffVsMedian(diffVsMedian(priceStatsByItem[item.id])!) }}
                 </span>
@@ -328,7 +328,7 @@
           <div class="flex-1 min-w-0 space-y-4">
             <div>
               <p class="text-xs text-gray-400 uppercase tracking-wider">Saldo total</p>
-              <p class="text-3xl font-bold leading-none" :class="isEmpty(detailItem) ? 'text-red-500' : isLow(detailItem) ? 'text-amber-500' : 'text-gray-900 dark:text-white'">
+              <p class="text-3xl font-bold leading-none" :class="isEmpty(detailItem) ? 'text-red-500' : isLow(detailItem) ? 'text-amber-600 dark:text-amber-500' : 'text-gray-900 dark:text-white'">
                 {{ balanceFor(detailItem.id) }}<span class="text-sm font-medium text-gray-400 ml-1">{{ unitLabel(detailItem.unit) }}</span>
               </p>
             </div>
@@ -380,7 +380,7 @@
             :class="photoUrls[detailItem.id] ? 'bg-white p-3' : 'bg-gray-100 dark:bg-gray-900'"
           >
             <img v-if="photoUrls[detailItem.id]" :src="photoUrls[detailItem.id]" class="w-full h-full object-contain" />
-            <div v-else class="flex flex-col items-center gap-1.5 text-gray-300 dark:text-gray-600">
+            <div v-else class="flex flex-col items-center gap-1.5 text-gray-400 dark:text-gray-600">
               <VIcon name="fa-image" class="w-10 h-10" />
               <span class="text-[10px] font-semibold uppercase tracking-wider">Sem imagem</span>
             </div>
@@ -565,6 +565,7 @@ import { trimAndCenter } from '@/utils/imageTrim';
 import { useToast } from '@/composables/useToast';
 import { useWorkspaceStore } from '@/stores/workspace';
 import { callEdgeFunction } from '@/composables/useEdgeFunction';
+import { textOn } from '@/utils/colors';
 import { unitLabel } from '@/utils/units';
 import { formatBRL } from '@/utils/currency';
 import PriceStatsTiles from '@/components/inventory/PriceStatsTiles.vue';

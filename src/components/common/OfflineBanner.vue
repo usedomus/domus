@@ -9,7 +9,7 @@
   >
     <div
       v-if="!isOnline"
-      class="fixed inset-x-0 top-0 z-[999998] flex items-center justify-center gap-2 bg-amber-500 px-4 py-2 text-center text-xs font-medium text-white pt-[calc(env(safe-area-inset-top,0px)+0.5rem)]"
+      class="fixed inset-x-0 top-0 z-[999998] flex items-center justify-center gap-2 bg-amber-500 px-4 py-2 text-center text-xs font-medium text-gray-950 pt-[calc(env(safe-area-inset-top,0px)+0.5rem)]"
       role="status"
     >
       <svg class="h-3.5 w-3.5 shrink-0" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">

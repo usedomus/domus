@@ -21,7 +21,7 @@
       </div>
       <router-link
         to="/settings/openrouter"
-        class="inline-flex items-center rounded-lg bg-brand-500 px-4 py-2.5 text-sm font-medium text-white hover:bg-brand-600"
+        class="inline-flex items-center rounded-lg bg-brand-500 px-4 py-2.5 text-sm font-medium text-gray-950 hover:bg-brand-600"
       >
         Configurar chave de IA
       </router-link>
@@ -67,7 +67,7 @@
           type="button"
           @click="startNewConversation"
           title="Nova conversa"
-          class="flex h-9 w-9 items-center justify-center rounded-lg text-brand-400 hover:bg-brand-500/10"
+          class="flex h-9 w-9 items-center justify-center rounded-lg text-brand-600 dark:text-brand-400 hover:bg-brand-500/10"
         >
           <svg class="h-5 w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4" />
@@ -82,7 +82,7 @@
           <button
             type="button"
             @click="startNewConversation"
-            class="flex h-8 items-center gap-1.5 rounded-full border border-gray-200 dark:border-gray-700 px-3 text-[13px] font-medium text-brand-400 transition-colors hover:border-gray-300 dark:hover:border-gray-600"
+            class="flex h-8 items-center gap-1.5 rounded-full border border-gray-200 dark:border-gray-700 px-3 text-[13px] font-medium text-brand-600 dark:text-brand-400 transition-colors hover:border-gray-300 dark:hover:border-gray-600"
           >
             <svg class="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
               <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4" />
@@ -152,7 +152,7 @@
             type="button"
             @click="startNewConversation"
             title="Nova conversa"
-            class="md:hidden flex h-9 w-9 items-center justify-center rounded-full text-brand-400 hover:bg-brand-500/10"
+            class="md:hidden flex h-9 w-9 items-center justify-center rounded-full text-brand-600 dark:text-brand-400 hover:bg-brand-500/10"
           >
             <svg class="h-5 w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
               <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4" />
@@ -212,7 +212,7 @@
 
                       <div v-if="message.pendingAction" class="mt-2 max-w-xs rounded-xl border border-amber-500/25 bg-amber-500/10 p-3">
                         <CatoCard v-if="message.pendingAction.card" v-bind="message.pendingAction.card" class="mb-2.5 !border-transparent !bg-transparent !p-0" />
-                        <p v-else class="mb-2.5 text-xs text-amber-300">{{ message.pendingAction.summary }}</p>
+                        <p v-else class="mb-2.5 text-xs text-amber-700 dark:text-amber-300">{{ message.pendingAction.summary }}</p>
                         <div class="flex gap-2">
                           <button
                             type="button"
@@ -347,7 +347,7 @@
           <button
             type="button"
             @click="startNewConversation"
-            class="flex h-9 items-center gap-1.5 rounded-full bg-brand-500/15 px-3.5 text-sm font-medium text-brand-400"
+            class="flex h-9 items-center gap-1.5 rounded-full bg-brand-500/15 px-3.5 text-sm font-medium text-brand-600 dark:text-brand-400"
           >
             <svg class="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
               <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4" />
@@ -620,7 +620,7 @@ const AttachmentPreview = defineComponent({
     }, isImage && signedUrl.value
       ? [h('img', { src: signedUrl.value, class: 'w-10 h-10 rounded-lg object-cover shrink-0' }), h('span', { class: 'text-xs text-gray-700 dark:text-gray-300 truncate' }, props.name || 'Anexo')]
       : [
-          h('svg', { class: 'w-5 h-5 text-brand-400 shrink-0', fill: 'none', stroke: 'currentColor', viewBox: '0 0 24 24' }, [
+          h('svg', { class: 'w-5 h-5 text-brand-600 dark:text-brand-400 shrink-0', fill: 'none', stroke: 'currentColor', viewBox: '0 0 24 24' }, [
             h('path', { 'stroke-linecap': 'round', 'stroke-linejoin': 'round', 'stroke-width': '2', d: 'M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z' }),
           ]),
           h('span', { class: 'text-xs text-gray-700 dark:text-gray-300 truncate' }, props.name || 'Anexo'),

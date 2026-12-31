@@ -1,5 +1,5 @@
 <template>
-  <div class="min-h-screen bg-gray-950 px-5 py-7 text-white/90">
+  <div class="surface-dark min-h-screen bg-gray-950 px-5 py-7 text-white/90">
     <div class="mx-auto flex max-w-sm flex-col">
       <div class="mb-7 flex items-center gap-2">
         <div class="flex h-6 w-6 items-center justify-center rounded-[7px] bg-brand-500 text-[13px] font-extrabold text-gray-950">D</div>

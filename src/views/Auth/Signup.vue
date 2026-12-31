@@ -197,7 +197,7 @@
                     <button
                       type="submit"
                       :disabled="loading || !signupsOpen"
-                      class="w-full py-3 text-sm font-medium text-white transition-colors rounded-lg bg-brand-500 hover:bg-brand-600 disabled:opacity-50 disabled:cursor-not-allowed shadow-theme-xs"
+                      class="w-full py-3 text-sm font-medium text-gray-950 transition-colors rounded-lg bg-brand-500 hover:bg-brand-600 disabled:opacity-50 disabled:cursor-not-allowed shadow-theme-xs"
                     >
                       {{ loading ? 'Criando conta...' : 'Criar Conta' }}
                     </button>

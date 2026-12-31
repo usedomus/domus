@@ -28,7 +28,7 @@
         <button
           v-if="needRefresh"
           type="button"
-          class="flex h-11 shrink-0 items-center justify-center rounded-lg bg-brand-500 px-4 text-sm font-medium text-white hover:bg-brand-600 gap-1.5"
+          class="flex h-11 shrink-0 items-center justify-center rounded-lg bg-brand-500 px-4 text-sm font-medium text-gray-950 hover:bg-brand-600 gap-1.5"
           @click="updateServiceWorker()"
         ><ActionIcon name="sync" size="sm" />
           Atualizar
