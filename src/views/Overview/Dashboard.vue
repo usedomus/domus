@@ -133,14 +133,22 @@
                 :style="{ width: `${slice.share}%`, background: slice.color }"
               ></span>
             </span>
-            <div v-for="slice in categorySlices" :key="slice.name" class="flex items-center gap-2 text-[13px]">
+            <button
+              v-for="slice in categorySlices"
+              :key="slice.name"
+              type="button"
+              aria-haspopup="dialog"
+              class="-mx-1.5 flex items-center gap-2 rounded-md px-1.5 py-0.5 text-left text-[13px] transition-colors hover:bg-gray-100 dark:hover:bg-white/[0.05] max-sm:min-h-9"
+              @click="openSpending(slice.id)"
+            >
               <span class="h-2 w-2 shrink-0 rounded-full" :style="{ background: slice.color }"></span>
               <span class="min-w-0 flex-1 truncate text-gray-700 dark:text-gray-300">{{ slice.name }}</span>
               <span v-if="slice.overBudgetPct" class="shrink-0 rounded-md bg-red-50 px-1.5 py-0.5 text-[11px] font-semibold text-red-600 dark:bg-red-500/[0.12] dark:text-red-400">
                 +{{ slice.overBudgetPct }}% do orçado
               </span>
               <span class="w-24 shrink-0 text-right tabular-nums text-gray-900 dark:text-white">{{ mask(slice.value) }}</span>
-            </div>
+              <svg class="size-3.5 shrink-0 text-gray-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 18 6-6-6-6" /></svg>
+            </button>
           </template>
           <p v-else class="text-sm text-gray-500 dark:text-gray-400">Nenhum gasto neste mês.</p>
         </section>
@@ -187,6 +195,16 @@
   </AdminLayout>
 
 
+  <MonthSpendingModal
+    :show="spendingModal.show"
+    :month-label="monthName(selectedMonth).toLowerCase()"
+    :categories="categoryTotals"
+    :budgets="budgetByCategory"
+    :focus-id="spendingModal.focusId"
+    :format="mask"
+    @close="spendingModal.show = false"
+  />
+
   <!-- Nova Receita/Despesa/Transferência -->
   <Teleport to="body">
     <TransactionModal
@@ -224,12 +242,14 @@ import { monthRange, toDayKey, effectiveDayKey } from '@/utils/dateRange';
 import { buildProjection, buildFlowSeries, dayKeysBetween, balanceEffect, cashBasisDay, cashBasisTransactions, type BalanceEvent, type FlowEvent } from '@/utils/dashboardProjection';
 import { loadCashflowPayables, type CashflowPayable } from '@/composables/usePayablesCashflow';
 import { projectFixedOccurrences, type FixedRecurrenceRow, type ProjectedOccurrence } from '@/utils/fixedRecurrenceProjection';
+import { TOP_CATEGORIES, overBudgetPct, type SpendingCategory, type SpendingItem } from '@/utils/monthSpending';
 import { formatBRL, formatSigned } from '@/utils/transactionDisplay';
 import { lineOptions, formatCurrencyShort, SERIES_COLORS, OTHER_COLOR, foldSlices, chartColors } from '@/utils/chartTheme';
 import AdminLayout from '@/components/layout/AdminLayout.vue';
 import MonthCarousel from '@/components/common/MonthCarousel.vue';
 import DashboardInsights from '@/components/common/DashboardInsights.vue';
 import CashflowAlert from '@/components/common/CashflowAlert.vue';
+import MonthSpendingModal from '@/components/financial/MonthSpendingModal.vue';
 import TransactionModal from '@/components/financial/TransactionModal.vue';
 import CardTransactionModal from '@/components/financial/CardTransactionModal.vue';
 import { supabase } from '@/lib/supabase';
@@ -312,7 +332,7 @@ const agendaItems = ref<AgendaItem[]>([]);
 const monthIncome = ref(0);
 const monthExpense = ref(0);
 const previousResult = ref(0);
-const categoryTotals = ref<{ id: string; name: string; color: string; value: number }[]>([]);
+const categoryTotals = ref<SpendingCategory[]>([]);
 const budgetByCategory = ref<Record<string, number>>({});
 const cardInvoices = ref<{ id: string; cardId: string; cardName: string; amount: number; statusText: string; statusClass: string }[]>([]);
 const cardsLimitTotal = ref(0);
@@ -488,19 +508,22 @@ const categorySlices = computed(() => {
   if (total <= 0) return [];
   const byName: Record<string, string> = {};
   categoryTotals.value.forEach((c) => { byName[c.name] = c.id; });
-  return foldSlices(categoryTotals.value, 5).map((slice) => {
-    const id = byName[slice.name];
-    const limit = !slice.isRest && id ? budgetByCategory.value[id] : 0;
-    const overBudgetPct = limit && slice.value > limit ? Math.round(((slice.value - limit) / limit) * 100) : 0;
+  return foldSlices(categoryTotals.value, TOP_CATEGORIES).map((slice) => {
+    const id = slice.isRest ? null : byName[slice.name];
     return {
+      id,
       name: slice.name,
       value: slice.value,
       color: slice.color || OTHER_COLOR,
       share: (slice.value / total) * 100,
-      overBudgetPct,
+      overBudgetPct: id ? overBudgetPct(slice.value, budgetByCategory.value[id]) : 0,
     };
   });
 });
+
+// Janela com todas as categorias: aberta por uma delas (já expandida) ou por "Demais".
+const spendingModal = ref<{ show: boolean; focusId: string | null }>({ show: false, focusId: null });
+const openSpending = (focusId: string | null) => { spendingModal.value = { show: true, focusId }; };
 
 const cardsLimitFree = computed(() => cardsLimitTotal.value - cardsUnpaidTotal.value);
 
@@ -565,7 +588,7 @@ const projectedAgendaItem = (o: ProjectedOccurrence, accountNames: Record<string
   to: `/transactions/series/${o.recurrenceId}`,
 });
 
-const TX_FIELDS = 'id, amount, fees, type, date, done, account_id, credit_card_id, invoice_id, merchant_name, category_id, installment_number, installment_total, recurrence_id, subscription_id, categories:category_resolved(name, color)';
+const TX_FIELDS = 'id, amount, fees, type, date, done, account_id, credit_card_id, invoice_id, merchant_name, category_id, installment_number, installment_total, recurrence_id, subscription_id, categories:category_resolved(name, color), accounts:accounts!transactions_account_id_fkey(name), credit_cards(name)';
 
 const loadGoals = async (workspaceId: string) => {
   const { data: goalRows, error: goalsErr } = await supabase
@@ -796,12 +819,22 @@ const fetchAll = async () => {
     const previous = flows(prevResultTx);
     previousResult.value = previous.income - previous.expense;
 
-    const totals: Record<string, { id: string; name: string; color: string; value: number }> = {};
+    const totals: Record<string, SpendingCategory> = {};
+    const addSpending = (id: string, category: { name?: string; color?: string | null } | null | undefined, item: SpendingItem) => {
+      if (item.value <= 0) return;
+      if (!totals[id]) totals[id] = { id, name: category?.name || 'Sem categoria', color: category?.color || OTHER_COLOR, value: 0, items: [] };
+      totals[id].value += item.value;
+      totals[id].items.push(item);
+    };
     monthTx.forEach((tx: any) => {
       if (tx.type !== 'expense' || isCardPaymentLeg(tx) || isExcludedAccount(tx)) return;
-      const id = tx.category_id || 'sem-categoria';
-      if (!totals[id]) totals[id] = { id, name: tx.categories?.name || 'Sem categoria', color: tx.categories?.color || OTHER_COLOR, value: 0 };
-      totals[id].value += Math.abs(Number(tx.amount) || 0) + Math.abs(Number(tx.fees) || 0);
+      addSpending(tx.category_id || 'sem-categoria', tx.categories, {
+        key: tx.id,
+        day: String(tx.date).slice(0, 10),
+        name: tx.merchant_name || 'Lançamento',
+        source: tx.credit_cards?.name || tx.accounts?.name || '',
+        value: Math.abs(Number(tx.amount) || 0) + Math.abs(Number(tx.fees) || 0),
+      });
     });
     const virtualCategoryIds = [...new Set(virtualInMonth.filter((o) => o.type === 'expense' && o.categoryId).map((o) => o.categoryId as string))];
     const virtualCategories: Record<string, { name: string; color: string | null }> = {};
@@ -810,12 +843,15 @@ const fetchAll = async () => {
       (catRows || []).forEach((c: any) => { virtualCategories[c.id] = { name: c.name, color: c.color }; });
     }
     virtualInMonth.filter((o) => o.type === 'expense').forEach((o) => {
-      const id = o.categoryId || 'sem-categoria';
-      const cat = o.categoryId ? virtualCategories[o.categoryId] : undefined;
-      if (!totals[id]) totals[id] = { id, name: cat?.name || 'Sem categoria', color: cat?.color || OTHER_COLOR, value: 0 };
-      totals[id].value += o.amount;
+      addSpending(o.categoryId || 'sem-categoria', o.categoryId ? virtualCategories[o.categoryId] : null, {
+        key: o.key,
+        day: o.day,
+        name: o.name,
+        source: ['fixa · prevista', accountNames[o.accountId]].filter(Boolean).join(' · '),
+        value: o.amount,
+      });
     });
-    categoryTotals.value = Object.values(totals).filter((c) => c.value > 0);
+    categoryTotals.value = Object.values(totals);
 
     const budgets: Record<string, number> = {};
     (budgetsRes.data || []).forEach((b: any) => { budgets[b.category_id] = (budgets[b.category_id] || 0) + (Number(b.amount_limit) || 0); });
