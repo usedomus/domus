@@ -1,5 +1,5 @@
 -- =============================================================================
--- Simulação: tokens do servidor MCP (migration 20260928010000)
+-- Simulação: tokens do servidor MCP (migrations 20260928010000 e 20261230210000)
 -- =============================================================================
 -- Roda dentro de BEGIN … ROLLBACK.
 --
@@ -137,6 +137,56 @@ begin
   select * into r from public.touch_mcp_token('0000');
   reset role;
   perform pg_temp.check('Hash desconhecido → nada', r.workspace_id is null, 'vazio');
+end $$;
+
+-- 4b. Permissão: nasce só leitura; só o dono muda; touch devolve
+do $$
+declare v_ok boolean; r record; v_hash text := encode(sha256(convert_to(pg_temp.ctx('token'), 'UTF8')), 'hex');
+begin
+  select * into r from public.touch_mcp_token(v_hash);
+  perform pg_temp.check('Token novo é só leitura', r.can_write = false, coalesce(r.can_write::text, 'nada'));
+
+  perform pg_temp.as_user(pg_temp.ctx('stranger'));
+  set local role authenticated;
+  v_ok := public.set_mcp_token_access(pg_temp.ctx('token_id')::uuid, true);
+  reset role;
+  perform pg_temp.check('Outro usuário não muda a permissão', v_ok = false, v_ok::text);
+
+  perform pg_temp.as_user(pg_temp.ctx('user'));
+  set local role authenticated;
+  v_ok := public.set_mcp_token_access(pg_temp.ctx('token_id')::uuid, true);
+  begin
+    update public.mcp_tokens set can_write = true where id = pg_temp.ctx('token_id')::uuid;
+    perform pg_temp.check('App não altera a tabela direto', false, 'alterou');
+  exception when insufficient_privilege then
+    perform pg_temp.check('App não altera a tabela direto', true, sqlerrm);
+  end;
+  reset role;
+  select * into r from public.touch_mcp_token(v_hash);
+  perform pg_temp.check('Dono libera escrita e vale na hora', v_ok and r.can_write, r.can_write::text);
+
+  -- App OAuth: nasce só leitura, null preserva, dono muda, estranho não.
+  set local role authenticated;
+  perform public.set_mcp_oauth_workspace('__sim__', pg_temp.ctx('ws')::uuid, 'SIM');
+  reset role;
+  select * into r from public.touch_mcp_oauth(pg_temp.ctx('user')::uuid, '__sim__');
+  perform pg_temp.check('App OAuth novo é só leitura', r.can_write = false, coalesce(r.can_write::text, 'nada'));
+  set local role authenticated;
+  v_ok := public.set_mcp_oauth_access('__sim__', true);
+  perform public.set_mcp_oauth_workspace('__sim__', pg_temp.ctx('ws')::uuid, 'SIM');
+  reset role;
+  select * into r from public.touch_mcp_oauth(pg_temp.ctx('user')::uuid, '__sim__');
+  perform pg_temp.check('Reconectar sem escolher mantém a permissão', v_ok and r.can_write, r.can_write::text);
+  set local role authenticated;
+  perform public.set_mcp_oauth_workspace('__sim__', pg_temp.ctx('ws')::uuid, 'SIM', false);
+  reset role;
+  select * into r from public.touch_mcp_oauth(pg_temp.ctx('user')::uuid, '__sim__');
+  perform pg_temp.check('Consentimento rebaixa pra só leitura', r.can_write = false, r.can_write::text);
+  perform pg_temp.as_user(pg_temp.ctx('stranger'));
+  set local role authenticated;
+  v_ok := public.set_mcp_oauth_access('__sim__', true);
+  reset role;
+  perform pg_temp.check('Outro usuário não muda o app', v_ok = false, v_ok::text);
 end $$;
 
 -- 5. Saiu do espaço → token para

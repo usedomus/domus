@@ -33,6 +33,7 @@ export const MCP_INSTRUCTIONS = [
   'Orçamentos: list_budgets (limite, gasto no período, % usado); create_budget, update_budget, delete_budget por categoria (nome exato; "Pai > Filha" quando repetido) ou tag. Orçamento conta só a categoria exata e gasto no cartão só entra com o cartão no orçamento (padrão: cartões já usados na categoria).',
   'Gastos fixos: get_fixed_expenses (candidatos com média de 6 meses, série mensal e estado; totais e linha do tempo de quando o total cai). classify_fixed_expenses confirma, descarta ou ajusta itens (ou cria item manual); save_fixed_expense_report grava o texto do relatório do mês — os números são recalculados pelo Domus a partir dos confirmados.',
   'Fechamento de UMA fatura sem mexer no padrão do cartão: set_invoice_closing (close_now, set_date com o último dia de compras, reset). get_credit_card_invoices mostra last_purchase_day e closing_changed.',
+  'O acesso pode ser só de leitura (get_workspace_overview mostra em "Acesso"): aí toda ferramenta que grava devolve erro e nada é gravado. Avise o usuário e não insista; ele libera em Configurações › Integrações (MCP).',
   'Ferramentas que gravam executam na hora, sem confirmação do Domus: confirme com o usuário antes quando o pedido for ambíguo.',
 ].join('\n')
 
@@ -208,6 +209,18 @@ export function withoutUiBlock(result: any): any {
   if (!result || typeof result !== 'object' || Array.isArray(result) || !('ui_block' in result)) return result
   const { ui_block: _ui, ...rest } = result
   return rest
+}
+
+// Acesso só leitura: ferramenta que grava nem chega ao executor. Ela continua
+// em tools/list pra IA saber que existe e por que não pode usar.
+export function readOnlyDenied(name: string, routes: Map<string, McpRoute>): ToolResult | null {
+  const route = routes.get(name)
+  if (!route || (route.kind !== 'write' && !DIRECT_WRITES.has(route.catoName ?? ''))) return null
+  return text(
+    `Este acesso ao Domus é só de leitura: ${name} foi bloqueada e nada foi gravado. Não tente de novo. ` +
+    'Para liberar, a pessoa muda a permissão em Configurações › Integrações (MCP).',
+    true,
+  )
 }
 
 export async function callTool(name: string, args: unknown, routes: Map<string, McpRoute>, deps: ToolDeps): Promise<ToolResult> {

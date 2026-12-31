@@ -1,13 +1,15 @@
 import { supabase, supabaseUrl } from '@/lib/supabase';
 
 // Tokens do servidor MCP (Configurações › Integrações). Tabela mcp_tokens e
-// RPCs create_mcp_token / revoke_mcp_token — migration 20260928010000.
+// RPCs create_mcp_token / set_mcp_token_access / revoke_mcp_token — migrations
+// 20260928010000 e 20261230210000.
 // O token em texto só existe na resposta de createMcpToken.
 
 export interface McpToken {
   id: string;
   name: string;
   token_prefix: string;
+  can_write: boolean;
   use_count: number;
   created_at: string;
   last_used_at: string | null;
@@ -27,7 +29,7 @@ export const mcpServerUrl = () => `${supabaseUrl}/functions/v1/mcp`;
 export async function listMcpTokens(workspaceId: string): Promise<McpToken[]> {
   const { data, error } = await supabase
     .from('mcp_tokens')
-    .select('id, name, token_prefix, use_count, created_at, last_used_at, revoked_at')
+    .select('id, name, token_prefix, can_write, use_count, created_at, last_used_at, revoked_at')
     .eq('workspace_id', workspaceId)
     .order('revoked_at', { ascending: true, nullsFirst: true })
     .order('created_at', { ascending: false });
@@ -35,12 +37,21 @@ export async function listMcpTokens(workspaceId: string): Promise<McpToken[]> {
   return (data ?? []) as McpToken[];
 }
 
-export async function createMcpToken(workspaceId: string, name: string): Promise<CreatedMcpToken> {
-  const { data, error } = await supabase.rpc('create_mcp_token', { p_workspace_id: workspaceId, p_name: name.trim() });
+export async function createMcpToken(workspaceId: string, name: string, canWrite: boolean): Promise<CreatedMcpToken> {
+  const { data, error } = await supabase.rpc('create_mcp_token', {
+    p_workspace_id: workspaceId, p_name: name.trim(), p_can_write: canWrite,
+  });
   if (error) throw error;
   const row = Array.isArray(data) ? data[0] : data;
   if (!row?.token) throw new Error('Não foi possível criar o token.');
   return row as CreatedMcpToken;
+}
+
+// false = o servidor não achou token ativo desse usuário (ex.: revogado em outra aba).
+export async function setMcpTokenAccess(tokenId: string, canWrite: boolean): Promise<void> {
+  const { data, error } = await supabase.rpc('set_mcp_token_access', { p_token_id: tokenId, p_can_write: canWrite });
+  if (error) throw error;
+  if (!data) throw new Error('Esse token não está mais ativo.');
 }
 
 export async function revokeMcpToken(tokenId: string): Promise<void> {

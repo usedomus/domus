@@ -18,6 +18,13 @@ Expõe as ferramentas do Cato para clientes [MCP](https://modelcontextprotocol.i
 - Revogar (`revoke_mcp_token`) é imediato e definitivo. Limite de 20 tokens ativos por pessoa e espaço.
 - Sem token, token inválido ou revogado → HTTP 401 com JSON-RPC `-32001`.
 
+## Permissão: só leitura ou leitura e escrita
+
+- Cada acesso (token ou app OAuth) tem `can_write`, em `mcp_tokens` / `mcp_oauth_workspaces` (migration `20261230210000`). Acesso novo nasce **só leitura**; os que já existiam continuaram com escrita.
+- Muda em Configurações › Integrações (MCP): `set_mcp_token_access` / `set_mcp_oauth_access`. Vale na próxima chamada, sem reconectar.
+- Só leitura: as ferramentas que gravam continuam em `tools/list`, mas `tools/call` devolve `isError` com "Este acesso ao Domus é só de leitura…" e nada é gravado (`readOnlyDenied`). Inclui compras, estoque, receitas e memória.
+- A permissão nunca passa do papel da pessoa no espaço (Visualizador continua sem gravar finanças).
+
 ## Ferramentas
 
 Montadas em `_shared/mcp-server.ts` a partir de `buildToolDefinitions()` do Cato (agenda inclusa):

@@ -16,6 +16,7 @@ import {
   oauthEndpoints,
   OVERVIEW_TOOL,
   protectedResourceMetadata,
+  readOnlyDenied,
   type ToolDeps,
   wwwAuthenticate,
 } from './mcp-server.ts'
@@ -79,6 +80,17 @@ Deno.test('toda ferramenta tem título, todo parâmetro tem descrição, sem pro
   }
   assertEquals(new Set(tools.map((t) => t.title)).size, tools.length)
   assertEquals(byName.get('update_payable')!.annotations.destructiveHint, true)
+})
+
+Deno.test('acesso só leitura: bloqueia tudo que grava e só isso', () => {
+  for (const t of tools) {
+    const isRead = /^(get|list|query|search)_/.test(t.name)
+    assertEquals(t.annotations.readOnlyHint, isRead, t.name)
+    const denied = readOnlyDenied(t.name, routes)
+    assertEquals(denied === null, isRead, t.name)
+    if (denied) assert(denied.isError && denied.content[0].text.includes(`só de leitura: ${t.name} foi bloqueada`), t.name)
+  }
+  assertEquals(readOnlyDenied('nao_existe', routes), null)
 })
 
 Deno.test('callTool: erro cita o nome do MCP, não propose_*', async () => {

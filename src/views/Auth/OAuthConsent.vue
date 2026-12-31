@@ -39,12 +39,13 @@
               </select>
             </div>
 
-            <ul class="space-y-1.5 text-sm text-gray-600 list-disc ps-5 dark:text-gray-300">
-              <li>Consultar saldos, lançamentos, faturas, A pagar e agenda desse espaço.</li>
-              <li v-if="canWrite">Criar, editar e apagar lançamentos, categorias, tags, assinaturas e eventos.</li>
-              <li v-else>Seu papel é Visualizador: só consulta finanças e mexe na casa.</li>
-              <li>Dá pra revogar quando quiser em Configurações › Integrações.</li>
-            </ul>
+            <McpPermissionPicker
+              v-model="canWrite"
+              legend="O que ele pode fazer"
+              read-desc="Consultar saldos, lançamentos, faturas, A pagar e agenda."
+              :write-desc="isViewer ? 'Também gravar na casa: compras, estoque, receitas e agenda. Seu papel é Visualizador: finanças, só consulta.' : 'Também criar, editar e apagar lançamentos, categorias, tags, assinaturas e eventos.'"
+            />
+            <p class="text-sm text-gray-500 dark:text-gray-400">Mude a permissão ou desconecte quando quiser em Configurações › Integrações (MCP).</p>
 
             <p v-if="actionError" class="p-3 text-sm text-red-700 rounded-lg bg-red-50 dark:bg-red-900/20 dark:text-red-300">{{ actionError }}</p>
 
@@ -82,6 +83,7 @@
 import { computed, onMounted, ref } from 'vue'
 import { useRoute } from 'vue-router'
 import FullScreenLayout from '@/components/layout/FullScreenLayout.vue'
+import McpPermissionPicker from '@/components/settings/McpPermissionPicker.vue'
 import { useVanta } from '@/composables/useVanta'
 import { useWorkspaceStore } from '@/stores/workspace'
 import { supabase } from '@/lib/supabase'
@@ -118,7 +120,8 @@ const redirectHost = computed(() => {
   try { return new URL(uri).host } catch { return uri }
 })
 const selected = computed(() => workspaces.value.find((w) => w.id === workspaceId.value))
-const canWrite = computed(() => selected.value?.role !== 'viewer')
+const isViewer = computed(() => selected.value?.role === 'viewer')
+const canWrite = ref(false)
 
 const ROLE_LABELS: Record<string, string> = { owner: 'Proprietário', admin: 'Administrador', member: 'Membro', viewer: 'Visualizador' }
 const roleLabel = (role: string) => ROLE_LABELS[role] ?? role
@@ -184,6 +187,7 @@ async function approve() {
       p_client_id: clientId.value,
       p_workspace_id: workspaceId.value,
       p_client_name: clientName.value,
+      p_can_write: canWrite.value,
     })
     if (saveError) throw saveError
     const { data, error } = await supabase.auth.oauth.approveAuthorization(authorizationId.value, { skipBrowserRedirect: true })

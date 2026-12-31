@@ -118,3 +118,5 @@ export const supabase = {
     return Promise.resolve('ok')
   },
 }
+
+export const supabaseUrl = 'https://teste.supabase.co'

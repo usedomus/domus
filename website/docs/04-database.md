@@ -69,7 +69,7 @@ erDiagram
 
 | Tabela | Descrição |
 |---|---|
-| `mcp_tokens` | Tokens pessoais do servidor MCP (1 usuário + 1 espaço): só `token_hash` (sha256) e `token_prefix`, `use_count`, `last_used_at`, `revoked_at`. RLS: leitura dos próprios; escrita só por `create_mcp_token` / `revoke_mcp_token`; a edge function `mcp` valida com `touch_mcp_token` (service_role). Ver [Servidor MCP](./ia/mcp.md). |
+| `mcp_tokens` | Tokens pessoais do servidor MCP (1 usuário + 1 espaço): só `token_hash` (sha256) e `token_prefix`, `can_write` (só leitura ou leitura e escrita), `use_count`, `last_used_at`, `revoked_at`. RLS: leitura dos próprios; escrita só por `create_mcp_token` / `set_mcp_token_access` / `revoke_mcp_token`; a edge function `mcp` valida com `touch_mcp_token` (service_role). Ver [Servidor MCP](./ia/mcp.md). |
 | `memories` | Memória do Cato: fatos duradouros da família (`content` 1–500, único por espaço sem diferenciar maiúsculas; `importance` 1-5; `source` `cato`/`mcp`/`manual`; `created_by`). Gravada pelas ferramentas `save_memory`/`forget_memory` e pela tela Configurações › Memória do Cato. RLS: membros do espaço. |
 | `chat_conversations` / `chat_messages` | Histórico de chat com o Cato, por workspace. |
 | `shopping_stores` / `shopping_lists` / `shopping_list_items` | Lista de compras: lojas, listas (ativas, concluídas, modelos) e itens livres ou vinculados ao estoque. RPCs `shopping_*`, tempo real nos itens. Ver 12. |

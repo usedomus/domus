@@ -15,6 +15,7 @@ import {
   oauthEndpoints,
   PARSE_ERROR,
   protectedResourceMetadata,
+  readOnlyDenied,
   unauthorizedError,
   wwwAuthenticate,
   type ToolDeps,
@@ -71,7 +72,7 @@ serve(async (req) => {
     }
 
     const supabase = createClient(Deno.env.get('SUPABASE_URL') ?? '', Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') ?? '')
-    let row: { workspace_id?: string; user_id?: string } | undefined
+    let row: { workspace_id?: string; user_id?: string; can_write?: boolean } | undefined
     if (personalToken) {
       const { data: scope, error: scopeError } = await supabase.rpc('touch_mcp_token', { p_token_hash: await hashToken(personalToken) })
       if (scopeError) throw scopeError
@@ -92,6 +93,7 @@ serve(async (req) => {
     }
     const workspaceId: string = row.workspace_id!
     const userId: string = row.user_id!
+    const canWrite = row.can_write === true
     const role = await memberRole(supabase, workspaceId, userId)
     if (!role) return unauthorized('Token sem acesso ao espaço.')
     const { tools, routes } = canWriteFinance(role) ? FULL : VIEWER
@@ -116,7 +118,7 @@ serve(async (req) => {
           const { data: ws } = await supabase.from('workspaces').select('name, financial_goals').eq('id', workspaceId).single()
           const context = await buildStaticContext(supabase, workspaceId, ws?.financial_goals ?? null)
           const papel = { owner: 'Proprietário', admin: 'Administrador', member: 'Membro', viewer: 'Visualizador (consulta finanças; grava só casa e memória)' }[role]
-          return `Espaço: ${ws?.name ?? '—'}\nSeu papel: ${papel}\n${context}`
+          return `Espaço: ${ws?.name ?? '—'}\nSeu papel: ${papel}\nAcesso: ${canWrite ? 'leitura e escrita' : 'só leitura (ferramentas que gravam devolvem erro)'}\n${context}`
         },
       }
       return deps
@@ -125,7 +127,8 @@ serve(async (req) => {
     const response = await handleJsonRpc(body, {
       tools,
       callTool: async (name, args) => {
-        const result = await callTool(name, args, routes, await getDeps())
+        const denied = canWrite ? null : readOnlyDenied(name, routes)
+        const result = denied ?? await callTool(name, args, routes, await getDeps())
         if (result.isError) console.warn(`[mcp] ${name} → erro: ${result.content[0]?.text}`)
         return result
       },

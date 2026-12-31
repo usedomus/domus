@@ -138,7 +138,7 @@ export function useOverlayHistory(isOpen: Ref<boolean>, close: () => void) {
         close();
         // Dono pode recusar o fechamento (ex: confirmação de descarte) — se
         // continuar aberto, recria a entrada pra "voltar" seguir funcionando.
-        nextTick(() => {
+        void nextTick(() => {
           if (isOpen.value && !entry) attach();
         });
       },

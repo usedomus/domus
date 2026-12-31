@@ -97,11 +97,11 @@ Deno.test('update_receivable: troca quem deve e grava só no espaço', async () 
   assertEquals(r.payload, { receivable_id: RV, changes: { person: 'Amil' } })
   assert(r.summary.includes('Bradesco Saúde → Amil'))
   await buildDebtCommitHandlers(fake, WS, 'user-1').update_receivable(r.payload)
-  assertEquals(fake.tables.receivables.find((x: any) => x.id === RV).person, 'Amil')
+  assertEquals(fake.tables.receivables.find((x: any) => x.id === RV)!.person, 'Amil')
   const update = fake.calls.find((c) => c.table === 'receivables' && c.op === 'update')!
   assertEquals(update.filters.workspace_id, WS)
   // O do outro espaço não mudou.
-  assertEquals(fake.tables.receivables.find((x: any) => x.workspace_id === OTHER).person, 'Bradesco Saúde')
+  assertEquals(fake.tables.receivables.find((x: any) => x.workspace_id === OTHER)!.person, 'Bradesco Saúde')
 })
 
 Deno.test('update_receivable: total não fica menor que o recebido nem muda encerrado', async () => {
@@ -127,7 +127,7 @@ Deno.test('commit update_receivable revalida o total e recusa alvo de outro espa
   await assertRejects(() => commits.update_receivable({ receivable_id: '35353535-3535-3535-3535-353535353535', changes: { person: 'x' } }), Error, 'não encontrado')
   // Campo fora da lista é ignorado.
   await commits.update_receivable({ receivable_id: RV, changes: { person: 'Amil', workspace_id: OTHER } })
-  assertEquals(fake.tables.receivables.find((x: any) => x.id === RV).workspace_id, WS)
+  assertEquals(fake.tables.receivables.find((x: any) => x.id === RV)!.workspace_id, WS)
 })
 
 Deno.test('create_receivable e delete_receivable (só sem recebimento)', async () => {
@@ -136,7 +136,7 @@ Deno.test('create_receivable e delete_receivable (só sem recebimento)', async (
   const commits = buildDebtCommitHandlers(fake, WS, 'user-1')
   const c: any = await exec.propose_create_receivable({ person: 'Carol', description: 'Show', total: 300 })
   await commits.create_receivable(c.payload)
-  const created = fake.tables.receivables.find((x: any) => x.person === 'Carol')
+  const created = fake.tables.receivables.find((x: any) => x.person === 'Carol')!
   assertEquals([created.workspace_id, created.total_amount, created.created_by], [WS, 300, 'user-1'])
   created.receivable_payments = []
   created.closed_at = null

@@ -13,6 +13,13 @@ Expõe as ferramentas do Cato para clientes [MCP](https://modelcontextprotocol.i
 - Revogar (`revoke_mcp_token`) é imediato e definitivo. Limite de 20 tokens ativos por pessoa e espaço.
 - Sem token, token inválido ou revogado → HTTP 401 com JSON-RPC `-32001`.
 
+## Permissão: só leitura ou leitura e escrita
+
+- Cada acesso (token ou app OAuth) tem `can_write`, em `mcp_tokens` / `mcp_oauth_workspaces` (migration `20261230210000`). Acesso novo nasce **só leitura**; os que já existiam continuaram com escrita.
+- Muda em Configurações › Integrações (MCP): `set_mcp_token_access` / `set_mcp_oauth_access`. Vale na próxima chamada, sem reconectar.
+- Só leitura: as ferramentas que gravam continuam em `tools/list`, mas `tools/call` devolve `isError` com "Este acesso ao Domus é só de leitura…" e nada é gravado (`readOnlyDenied`). Inclui compras, estoque, receitas e memória.
+- A permissão nunca passa do papel da pessoa no espaço (Visualizador continua sem gravar finanças).
+
 ## Ferramentas
 
 Montadas em `_shared/mcp-server.ts` a partir de `buildToolDefinitions()` do Cato (agenda inclusa):
@@ -83,10 +90,11 @@ Configurações › Integrações lista os apps conectados e desconecta (`auth.o
 
 - `supabase/migrations/20260928010000_mcp_tokens.sql`: tabela, RPCs e origem `mcp` nos checks.
 - `supabase/migrations/20261105144433_mcp_oauth_workspaces.sql`: espaço por app OAuth (`set_`/`forget_`/`touch_mcp_oauth`).
+- `supabase/migrations/20261230210000_mcp_access_mode.sql`: permissão (`can_write`) por acesso.
 - `src/views/Auth/OAuthConsent.vue`, `src/composables/useMcpOAuthApps.ts`, `src/utils/authRedirect.ts`: consentimento, apps conectados, volta pós-login.
 - `supabase/functions/_shared/mcp-server.ts` (+ `.test.ts`): protocolo, mapeamento e `callTool`.
 - `supabase/functions/mcp/index.ts`: HTTP, autenticação e dependências (IA do espaço, contexto).
-- `src/views/Management/Settings/McpConfig.vue`, `src/composables/useMcpTokens.ts`, `src/components/settings/McpClientTabs.vue`.
+- `src/views/Management/Settings/McpConfig.vue`, `src/composables/useMcpTokens.ts`, `src/components/settings/McpClientTabs.vue`, `src/components/settings/McpPermissionPicker.vue`.
 - Teste SQL: `tests/sql/mcp_tokens_simulation.sql`.
 
 ## Próximos passos
