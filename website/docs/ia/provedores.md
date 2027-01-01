@@ -25,6 +25,12 @@ O custo de cada chamada vem do próprio OpenRouter e é registrado em `ai_usage_
 
 ## 9Router (servidor próprio)
 
+:::info[Só em espaços liberados]
+O 9Router só funciona nos espaços listados no secret `ROUTER_WORKSPACE_IDS` das edge functions (ids separados por vírgula). Nos outros, a opção não aparece na tela, o servidor recusa a configuração e uma configuração antiga é ignorada. Sem o secret, nenhum espaço usa o 9Router.
+
+Com o Google Agenda conectado, a tarefa `chat` vai sempre pelo OpenRouter, mesmo num espaço liberado: o chat leva eventos da agenda.
+:::
+
 O [9Router](https://github.com/decolua/9router) é um roteador de modelos que roda num servidor da própria pessoa. Nele, o espaço informa:
 
 - o endereço do servidor, terminando em `/v1` (validado ao salvar);
@@ -43,7 +49,7 @@ Com o 9Router configurado, o espaço pode ligar o **plano B** (`fallback_to_open
 
 A ordem das tentativas para cada tarefa é:
 
-1. 9Router, se a tarefa tiver modelo configurado;
+1. 9Router, se o espaço estiver liberado e a tarefa tiver modelo configurado (exceto `chat` com o Google Agenda conectado);
 2. OpenRouter, se a tarefa não usar o 9Router ou se o plano B estiver ligado.
 
 Sem nenhuma das duas rotas disponível, a chamada responde "IA não configurada neste workspace" e a tela mostra o aviso correspondente.

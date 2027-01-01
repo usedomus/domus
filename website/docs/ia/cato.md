@@ -8,7 +8,7 @@ sidebar_label: Cato
 **Papel:** assistente financeiro pessoal, multi-tenant (isolado por workspace).
 **Engine:** LLM com tool calling (tarefa `chat`, no provedor do espaço — ver [Provedores](./provedores.md)) sobre dados exatos do banco e a memória da família.
 
-**IA do espaço:** cada espaço configura o próprio provedor (OpenRouter ou 9Router) em Configurações › Inteligência Artificial. Sem IA configurada, o Cato fica bloqueado na interface.
+**IA do espaço:** cada espaço configura o próprio provedor (OpenRouter ou, em espaços liberados, 9Router) em Configurações › Inteligência Artificial. Sem IA configurada, o Cato fica bloqueado na interface.
 
 ## Arquitetura cognitiva
 

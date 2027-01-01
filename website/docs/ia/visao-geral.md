@@ -14,7 +14,7 @@ Todas as chamadas passam pelo mesmo cliente, `supabase/functions/_shared/ai-clie
 
 ## Princípios
 
-- **Cada espaço traz a própria IA.** Não há chave global. O espaço cadastra uma chave do OpenRouter ou um servidor 9Router em **Configurações › Inteligência Artificial**. Detalhes em [Provedores](./provedores.md).
+- **Cada espaço traz a própria IA.** Não há chave global. O espaço cadastra uma chave do OpenRouter ou, se estiver liberado, um servidor 9Router em **Configurações › Inteligência Artificial**. Detalhes em [Provedores](./provedores.md).
 - **Sem IA configurada, o app continua funcionando.** O Cato fica bloqueado e as sugestões automáticas somem, mas cadastro, lançamentos e relatórios seguem normais.
 - **A IA nunca grava sozinha.** Quando o Cato quer criar, alterar ou apagar algo, ele propõe e a pessoa confirma ou cancela. Ver [Cato](./cato.md).
 - **Chaves ficam no Supabase Vault**, nunca em texto puro no banco ou no front.

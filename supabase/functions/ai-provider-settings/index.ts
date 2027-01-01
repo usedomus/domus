@@ -4,7 +4,9 @@ import { getWorkspaceOpenRouterKey } from '../_shared/openrouter.ts'
 import {
   DOMUS_DEFAULT_MODELS,
   chatWithRoute,
+  hasGoogleCalendar,
   openRouterDefaultRoute,
+  routerAllowed,
   routerRoute,
   type AiRoute,
   type AiTask,
@@ -228,6 +230,14 @@ serve(async (req) => {
       return jsonResponse({ error: 'Só owner ou admin do workspace pode alterar a configuração de IA' }, 403)
     }
 
+    const canUseRouter = routerAllowed(workspaceId)
+    const wantsRouter = action === 'test-connection'
+      || (action === 'save' && (body.provider === '9router' || body.baseUrl !== undefined || !!body.apiKey))
+      || (action === 'test-task' && !!body.model)
+    if (wantsRouter && !canUseRouter) {
+      return jsonResponse({ error: 'Opção não disponível neste espaço.' }, 403)
+    }
+
     const { data: settings } = await supabase
       .from('ai_provider_settings')
       .select('*')
@@ -246,15 +256,20 @@ serve(async (req) => {
       const { data: orCred } = await supabase.from('openrouter_credentials').select('updated_at').eq('workspace_id', workspaceId).maybeSingle()
       return jsonResponse({
         canManage,
-        provider: settings?.provider ?? 'openrouter',
+        provider: canUseRouter ? settings?.provider ?? 'openrouter' : 'openrouter',
         openrouter: { configured: !!openRouterKey, updated_at: orCred?.updated_at ?? null },
-        router: {
-          configured: !!(settings?.router_base_url && settings?.router_secret_id),
-          baseUrl: settings?.router_base_url ?? null,
-          models: settings?.models_snapshot ?? [],
-          checkedAt: settings?.models_checked_at ?? null,
-        },
-        taskModels: settings?.task_models ?? {},
+        // Espaço sem acesso ao 9Router não recebe nada sobre ele.
+        router: canUseRouter
+          ? {
+            allowed: true,
+            configured: !!(settings?.router_base_url && settings?.router_secret_id),
+            baseUrl: settings?.router_base_url ?? null,
+            models: settings?.models_snapshot ?? [],
+            checkedAt: settings?.models_checked_at ?? null,
+            chatBlocked: await hasGoogleCalendar(supabase, workspaceId),
+          }
+          : { allowed: false, configured: false, baseUrl: null, models: [], checkedAt: null, chatBlocked: false },
+        taskModels: canUseRouter ? settings?.task_models ?? {} : {},
         fallbackToOpenRouter: settings?.fallback_to_openrouter ?? true,
         defaults: DOMUS_DEFAULT_MODELS,
       })

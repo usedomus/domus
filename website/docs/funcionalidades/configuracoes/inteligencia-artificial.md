@@ -11,7 +11,7 @@ Em **Configurações › Inteligência artificial** (`/settings/openrouter`) o e
 
 ## O que tem na tela
 
-- **Provedor:** OpenRouter (padrão do Domus, com modelos escolhidos pelo Domus) ou 9Router (servidor próprio, com modelo por tarefa).
+- **Provedor:** OpenRouter (padrão do Domus, com modelos escolhidos pelo Domus) ou, só em espaços liberados, 9Router (servidor próprio, com modelo por tarefa).
 - **Chave:** a chave do OpenRouter ou o endereço e a chave do 9Router. Ficam guardados no Supabase Vault.
 - **Modelo por tarefa:** no 9Router, um modelo ou combo para cada tarefa (classificação, textos curtos, Cato, transcrição de áudio, relatórios), com botão para testar antes de salvar.
 - **Plano B:** com o 9Router, repete a chamada no OpenRouter quando o 9Router falha.

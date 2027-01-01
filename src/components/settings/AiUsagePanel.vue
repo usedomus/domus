@@ -8,7 +8,7 @@
 
     <div v-else class="space-y-5">
       <!-- Resumo por provedor (período selecionado) -->
-      <div v-if="providerSummary.router.calls > 0" class="grid grid-cols-1 gap-3 sm:grid-cols-2">
+      <div v-if="showRouter && providerSummary.router.calls > 0" class="grid grid-cols-1 gap-3 sm:grid-cols-2">
         <div class="rounded-xl bg-gray-50 p-3.5 dark:bg-gray-800/50">
           <p class="text-xs text-gray-500 dark:text-gray-400">OpenRouter</p>
           <p class="mt-1 text-xl font-bold text-gray-800 dark:text-white">{{ formatUSD(providerSummary.openrouter.cost) }}</p>
@@ -149,7 +149,7 @@ import { ref, computed, watch } from 'vue';
 import { supabase } from '@/lib/supabase';
 import LoadingSpinner from '@/components/ui/LoadingSpinner.vue';
 
-const props = defineProps<{ workspaceId: string | null | undefined }>();
+const props = defineProps<{ workspaceId: string | null | undefined; showRouter?: boolean }>();
 
 interface UsageRow {
   source: string

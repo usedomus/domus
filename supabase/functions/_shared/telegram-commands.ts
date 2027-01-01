@@ -1,3 +1,4 @@
+import { hasGoogleCalendar, routerAllowed } from './ai-client.ts'
 import { buildToolExecutors } from './cato-core.ts'
 import { unitLabel } from './units.ts'
 import { formatMonthSummary, loadMonthSummary, parseMonthArg, todayInBrasilia } from './telegram-month-summary.ts'
@@ -387,9 +388,10 @@ export const COMMAND_HANDLERS: Record<string, (ctx: CommandContext) => Promise<s
       supabase.from('openrouter_credentials').select('workspace_id').eq('workspace_id', workspaceId).maybeSingle(),
       supabase.from('ai_provider_settings').select('provider, router_base_url, router_secret_id, task_models').eq('workspace_id', workspaceId).maybeSingle(),
     ])
+    const routerChat = routerAllowed(workspaceId) && !(await hasGoogleCalendar(supabase, workspaceId))
     return card('⚙️', 'Status', [
       `🏠 Casa: <b>${escapeHtml(workspace?.name || '—')}</b>`,
-      aiStatusLine({ hasOpenRouterKey: !!credentials, settings: settings ?? null }),
+      aiStatusLine({ hasOpenRouterKey: !!credentials, settings: routerChat ? settings ?? null : null }),
     ])
   },
 }

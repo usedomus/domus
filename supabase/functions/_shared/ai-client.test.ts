@@ -1,5 +1,5 @@
 import { assertEquals, assertThrows } from 'https://deno.land/std@0.224.0/assert/mod.ts'
-import { aiChat, DOMUS_DEFAULT_MODELS, headerSafe, parseCompletionBody } from './ai-client.ts'
+import { aiChat, DOMUS_DEFAULT_MODELS, hasGoogleCalendar, headerSafe, parseCompletionBody, routerAllowed, routerModelFor } from './ai-client.ts'
 
 const completion = {
   id: 'gen-1',
@@ -101,4 +101,32 @@ Deno.test('OpenRouter recebe data_collection deny; 9Router não recebe provider'
   } finally {
     globalThis.fetch = realFetch
   }
+})
+
+Deno.test('9Router: só espaços do secret; sem secret, nenhum', () => {
+  const before = Deno.env.get('ROUTER_WORKSPACE_IDS')
+  try {
+    Deno.env.delete('ROUTER_WORKSPACE_IDS')
+    assertEquals(routerAllowed('a'), false)
+    Deno.env.set('ROUTER_WORKSPACE_IDS', ' a , b,')
+    assertEquals(['a', 'b', 'c', ''].map(routerAllowed), [true, true, false, false])
+  } finally {
+    if (before === undefined) Deno.env.delete('ROUTER_WORKSPACE_IDS')
+    else Deno.env.set('ROUTER_WORKSPACE_IDS', before)
+  }
+})
+
+Deno.test('9Router: com Google conectado, só o chat sai dele', () => {
+  const models = { chat: 'kr/x', classification: 'kr/y' }
+  assertEquals(routerModelFor('chat', models, true), null)
+  assertEquals(routerModelFor('chat', models, false), 'kr/x')
+  assertEquals(routerModelFor('classification', models, true), 'kr/y')
+  assertEquals(routerModelFor('search', null, false), null)
+})
+
+Deno.test('hasGoogleCalendar: erro na consulta conta como conectado', async () => {
+  const db = (result: unknown) => ({ from: () => ({ select: () => ({ eq: () => ({ limit: () => Promise.resolve(result) }) }) }) })
+  assertEquals(await hasGoogleCalendar(db({ data: [], error: null }), 'w'), false)
+  assertEquals(await hasGoogleCalendar(db({ data: [{ id: '1' }], error: null }), 'w'), true)
+  assertEquals(await hasGoogleCalendar(db({ data: null, error: { message: 'x' } }), 'w'), true)
 })

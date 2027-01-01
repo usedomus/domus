@@ -64,6 +64,23 @@ interface ProviderSettingsRow {
 // Endereço do 9Router termina em /v1 (validado ao salvar) — sem barra final.
 export const routerChatUrl = (baseUrl: string) => `${trimEndChars(baseUrl, '/')}/chat/completions`
 
+/** 9Router só nos espaços do secret ROUTER_WORKSPACE_IDS (ids separados por
+ * vírgula). Sem o secret, nenhum espaço usa. */
+export const routerAllowed = (workspaceId: string): boolean =>
+  (Deno.env.get('ROUTER_WORKSPACE_IDS') ?? '').split(',').some((id) => id.trim() !== '' && id.trim() === workspaceId)
+
+/** Modelo do 9Router para a tarefa; null = OpenRouter. O chat leva eventos da
+ * agenda, e dados do Google só podem ir para o OpenRouter (data_collection deny). */
+export const routerModelFor = (task: AiTask, taskModels: Partial<Record<AiTask, string | null>> | null | undefined, googleConnected: boolean): string | null =>
+  task === 'chat' && googleConnected ? null : taskModels?.[task] ?? null
+
+/** O espaço tem conta Google conectada? Na dúvida (erro), responde que sim. */
+export async function hasGoogleCalendar(supabase: any, workspaceId: string): Promise<boolean> {
+  const { data, error } = await supabase.from('google_calendar_accounts').select('id').eq('workspace_id', workspaceId).limit(1)
+  if (error) console.error('ai-client: erro ao checar conta Google, chat fica no OpenRouter:', error)
+  return !!error || (data?.length ?? 0) > 0
+}
+
 export async function getWorkspaceAi(workspaceId: string): Promise<WorkspaceAi> {
   const supabaseUrl = Deno.env.get('SUPABASE_URL') ?? ''
   const serviceRoleKey = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') ?? ''
@@ -80,14 +97,16 @@ export async function getWorkspaceAi(workspaceId: string): Promise<WorkspaceAi> 
   const settings = (settingsRes.data ?? null) as ProviderSettingsRow | null
 
   let routerKey: string | null = null
-  if (settings?.provider === '9router' && settings.router_secret_id && settings.router_base_url) {
+  let googleConnected = false
+  if (routerAllowed(workspaceId) && settings?.provider === '9router' && settings.router_secret_id && settings.router_base_url) {
     const { data: secret } = await supabase.rpc('vault_read_secret', { p_secret_id: settings.router_secret_id })
     routerKey = (secret as string | null) ?? null
+    googleConnected = await hasGoogleCalendar(supabase, workspaceId)
   }
 
   const routes = (task: AiTask): AiRoute[] => {
     const list: AiRoute[] = []
-    const routerModel = routerKey && settings?.router_base_url ? settings.task_models?.[task] ?? null : null
+    const routerModel = routerKey && settings?.router_base_url ? routerModelFor(task, settings.task_models, googleConnected) : null
     if (routerModel) {
       list.push({ provider: '9router', url: routerChatUrl(settings!.router_base_url!), apiKey: routerKey!, models: [routerModel] })
     }

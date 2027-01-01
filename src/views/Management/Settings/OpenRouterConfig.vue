@@ -8,14 +8,14 @@
       <!-- ─── Provedor ─── -->
       <PageCard title="Provedor">
         <p class="-mt-2 mb-4 text-sm text-gray-500 dark:text-gray-400">Por onde passam as funções de IA do Domus (Cato, categorização, análises).</p>
-        <div class="grid grid-cols-1 gap-4 lg:grid-cols-2">
+        <div class="grid grid-cols-1 gap-4" :class="router.allowed ? 'lg:grid-cols-2' : ''">
           <!-- OpenRouter -->
           <div
             class="flex flex-col gap-3 rounded-xl border p-4"
             :class="provider === 'openrouter' ? 'border-2 border-brand-500 bg-brand-500/5' : 'border-gray-200 dark:border-gray-700'"
           >
             <label class="flex items-center gap-3" :class="canManage ? 'cursor-pointer' : ''">
-              <input v-model="provider" type="radio" value="openrouter" :disabled="!canManage" class="h-4 w-4 accent-brand-500" />
+              <input v-if="router.allowed" v-model="provider" type="radio" value="openrouter" :disabled="!canManage" class="h-4 w-4 accent-brand-500" />
               <span class="text-base font-semibold text-gray-900 dark:text-white">OpenRouter</span>
               <span class="rounded-full bg-gray-100 px-2 py-0.5 text-[11px] font-semibold text-gray-500 dark:bg-gray-800 dark:text-gray-400">Padrão do Domus</span>
             </label>
@@ -53,8 +53,9 @@
             <p v-else class="text-sm text-gray-500 dark:text-gray-400">Sem chave. Só owner/admin do workspace pode cadastrar.</p>
           </div>
 
-          <!-- 9Router -->
+          <!-- 9Router: só nos espaços liberados (ROUTER_WORKSPACE_IDS) -->
           <div
+            v-if="router.allowed"
             class="flex flex-col gap-3 rounded-xl border p-4"
             :class="provider === '9router' ? 'border-2 border-brand-500 bg-brand-500/5' : router.configured ? 'border-gray-200 dark:border-gray-700' : 'border-dashed border-gray-300 dark:border-gray-700'"
           >
@@ -88,7 +89,7 @@
       <PageCard title="Modelo por tarefa">
         <p class="-mt-2 mb-4 text-sm text-gray-500 dark:text-gray-400">
           <template v-if="usingRouter">Cada tarefa exige recursos diferentes — use "Testar" para confirmar que o modelo dá conta.</template>
-          <template v-else>Com o OpenRouter, o Domus usa os modelos abaixo com reservas automáticas. Para escolher, conecte um 9Router.</template>
+          <template v-else>Com o OpenRouter, o Domus usa os modelos abaixo com reservas automáticas.<template v-if="router.allowed"> Para escolher, conecte um 9Router.</template></template>
         </p>
 
         <div class="space-y-3">
@@ -106,7 +107,7 @@
               </div>
             </div>
 
-            <div v-if="usingRouter">
+            <div v-if="routerTask(task.key)">
               <label :for="`model-${task.key}`" class="sr-only">Modelo para {{ task.label }}</label>
               <select
                 :id="`model-${task.key}`"
@@ -127,10 +128,13 @@
                 Este modelo não aparece mais no seu 9Router{{ fallbackToOpenRouter ? ' — o Plano B usa o Padrão do Domus' : '' }}.
               </p>
             </div>
-            <p v-else class="text-sm text-gray-600 dark:text-gray-300">{{ shortModels(defaults[task.key], ' → ') }}</p>
+            <div v-else>
+              <p class="text-sm text-gray-600 dark:text-gray-300">{{ shortModels(defaults[task.key], ' → ') }}</p>
+              <p v-if="usingRouter" class="mt-1 text-xs text-gray-500 dark:text-gray-400">Com o Google Agenda conectado, o Cato usa só o OpenRouter.</p>
+            </div>
 
             <div class="flex items-center gap-3">
-              <Button v-if="canManage && (usingRouter || openRouter.configured)" variant="outline" size="sm" :disabled="testing[task.key]" :on-click="() => testTask(task.key)">
+              <Button v-if="canManage && (routerTask(task.key) || openRouter.configured)" variant="outline" size="sm" :disabled="testing[task.key]" :on-click="() => testTask(task.key)">
                 {{ testing[task.key] ? 'Testando…' : 'Testar' }}
               </Button>
               <div v-if="testResults[task.key]" class="min-w-0 text-xs leading-relaxed">
@@ -166,8 +170,8 @@
       </div>
 
       <PageCard v-if="openRouter.configured || router.configured" title="Uso e custos">
-        <p class="-mt-2 mb-4 text-sm text-gray-500 dark:text-gray-400">OpenRouter em US$ (custo real). 9Router em tokens — o custo fica no painel do seu 9Router.</p>
-        <AiUsagePanel :workspace-id="currentWorkspace?.id" />
+        <p class="-mt-2 mb-4 text-sm text-gray-500 dark:text-gray-400">OpenRouter em US$ (custo real).<template v-if="router.allowed"> 9Router em tokens — o custo fica no painel do seu 9Router.</template></p>
+        <AiUsagePanel :workspace-id="currentWorkspace?.id" :show-router="router.allowed" />
       </PageCard>
 
       <PageCard title="Como obter a chave do OpenRouter">
@@ -198,6 +202,7 @@
     </div>
 
     <RouterConnectModal
+      v-if="router.allowed"
       :show="showConnect"
       :workspace-id="currentWorkspace?.id ?? null"
       :initial-base-url="router.baseUrl"
@@ -256,7 +261,7 @@ interface StatusResponse {
   canManage: boolean;
   provider: 'openrouter' | '9router';
   openrouter: { configured: boolean; updated_at: string | null };
-  router: { configured: boolean; baseUrl: string | null; models: ModelEntry[]; checkedAt: string | null };
+  router: { allowed: boolean; configured: boolean; baseUrl: string | null; models: ModelEntry[]; checkedAt: string | null; chatBlocked: boolean };
   taskModels: Record<string, string | null>;
   fallbackToOpenRouter: boolean;
   defaults: Record<TaskKey, string[]>;
@@ -279,7 +284,7 @@ const { currentWorkspace } = storeToRefs(workspaceStore);
 const loadingStatus = ref(true);
 const canManage = ref(false);
 const openRouter = reactive({ configured: false, updatedAt: null as string | null });
-const router = reactive({ configured: false, baseUrl: null as string | null, checkedAt: null as string | null, models: [] as ModelEntry[] });
+const router = reactive({ allowed: false, chatBlocked: false, configured: false, baseUrl: null as string | null, checkedAt: null as string | null, models: [] as ModelEntry[] });
 const defaults = ref<Record<TaskKey, string[]>>({ classification: [], short_text: [], chat: [], search: [], transcription: [], monthly_report: [] });
 
 // Estado editável + último salvo (para "Descartar" e detectar mudança).
@@ -301,6 +306,8 @@ const testing = reactive<Record<TaskKey, boolean>>({ classification: false, shor
 const testResults = reactive<Record<TaskKey, TestResult | null>>({ classification: null, short_text: null, chat: null, search: null, transcription: null, monthly_report: null });
 
 const usingRouter = computed(() => provider.value === '9router' && router.configured);
+// Com o Google Agenda conectado, o servidor manda o chat só pelo OpenRouter.
+const routerTask = (task: TaskKey) => usingRouter.value && !(task === 'chat' && router.chatBlocked);
 const comboOptions = computed(() => router.models.filter((m) => m.combo).map((m) => m.id));
 const modelOptions = computed(() => router.models.filter((m) => !m.combo).map((m) => m.id));
 // Agrupa por prefixo de provedor do 9Router ("kr/claude…" → "kr").
@@ -315,7 +322,7 @@ const modelGroups = computed(() => {
 
 const missingModel = (task: TaskKey) => {
   const selected = taskModels[task];
-  return !!selected && usingRouter.value && !router.models.some((m) => m.id === selected);
+  return !!selected && routerTask(task) && !router.models.some((m) => m.id === selected);
 };
 
 const dirty = computed(() =>
@@ -344,6 +351,8 @@ const fetchStatus = async () => {
     canManage.value = !!status.canManage;
     openRouter.configured = !!status.openrouter?.configured;
     openRouter.updatedAt = status.openrouter?.updated_at ?? null;
+    router.allowed = !!status.router?.allowed;
+    router.chatBlocked = !!status.router?.chatBlocked;
     router.configured = !!status.router?.configured;
     router.baseUrl = status.router?.baseUrl ?? null;
     router.checkedAt = status.router?.checkedAt ?? null;
@@ -387,7 +396,7 @@ const testTask = async (task: TaskKey) => {
     testResults[task] = await callSettings<TestResult>({
       action: 'test-task',
       task,
-      model: usingRouter.value ? taskModels[task] : null,
+      model: routerTask(task) ? taskModels[task] : null,
     });
   } catch (err) {
     testResults[task] = { ok: false, checks: [{ name: 'Teste', ok: false, detail: err instanceof Error ? err.message : 'Falhou' }], latencyMs: 0 };
